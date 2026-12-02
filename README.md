@@ -121,7 +121,7 @@ Requires Python 3.12+.
 ```bash
 make install        # pip install -e ".[serving,tracking,demo,dev]"
 make data           # download NASA C-MAPSS and verify SHA-256 checksums
-make test           # 47 tests on synthetic C-MAPSS-format data (no download needed)
+make test           # 54 tests on synthetic C-MAPSS-format data (no download needed)
 make smoke          # tiny end-to-end run in about a minute
 make reproduce      # every table, figure and bundle (several CPU-hours; resumable)
 make serve          # uncertainty-aware RUL API on :8000 (docs at /docs)
@@ -139,7 +139,9 @@ p.rul, (p.interval_low, p.interval_high), p.failure_probability, p.maintenance_r
 
 Or over HTTP: `POST /v2/rul` with an engine's recent cycles returns the point RUL,
 a calibrated interval at any level, the policy's lower bound, the probability of
-failure within the lead time and the recommendation.
+failure within the lead time and the recommendation. `GET /v2/model` describes the
+served bundle, and `POST /v2/model/reload` swaps in a newly promoted one without a
+restart (validated first; token-protected when `PDM_ADMIN_TOKEN` is set).
 
 One request (normalization, 5 forward passes, conformal interval, risk and
 policy) takes about 12 ms (p95 17 ms) on CPU; a single worker sustains about 43
