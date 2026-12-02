@@ -791,8 +791,8 @@
       "mean_sigma": 3.96,
       "ks_max_statistic": 0.24615384615384617,
       "n_drifted_sensors": 0,
-      "domain_auc": 0.5284923076923077,
-      "domain_pvalue": 0.37,
+      "domain_auc": 0.5302769230769231,
+      "domain_pvalue": 0.36,
       "drift_detected": false
     },
     "FD003": {
@@ -802,7 +802,7 @@
       "mean_sigma": 11.31,
       "ks_max_statistic": 0.3523076923076923,
       "n_drifted_sensors": 3,
-      "domain_auc": 0.6842923076923076,
+      "domain_auc": 0.6849923076923078,
       "domain_pvalue": 0.01,
       "drift_detected": true
     },

@@ -28,7 +28,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import ks_2samp
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import GroupKFold, cross_val_score
+from sklearn.model_selection import StratifiedGroupKFold, cross_val_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -97,8 +97,18 @@ def _features_by_engine(
 
 
 def _grouped_auc(x: np.ndarray, y: np.ndarray, groups: np.ndarray, folds: int) -> float:
+    """Mean cross-validated AUC with folds grouped by engine and stratified by fleet.
+
+    Plain group folds can put only one fleet's engines in a test fold, where AUC
+    is undefined (``nan``), and a ``nan`` observed AUC would make the
+    permutation test report drift. Stratifying keeps both fleets in every fold;
+    the fold count is capped by the number of engines in the smaller fleet.
+    """
+    engines_per_class = min(len(np.unique(groups[y == c])) for c in (0, 1))
+    if engines_per_class < 2:
+        raise ValueError("each fleet needs at least two engines")
     clf = make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000))
-    cv = GroupKFold(n_splits=min(folds, len(np.unique(groups))))
+    cv = StratifiedGroupKFold(n_splits=min(folds, engines_per_class))
     return float(np.mean(cross_val_score(clf, x, y, groups=groups, cv=cv, scoring="roc_auc")))
 
 

@@ -74,7 +74,7 @@ unit of evidence:
 
 | FD001 model on | Shift | RMSE | RMSE if trained on target | Drift flagged |
 |---|---|---|---|---|
-| FD001 held-out engines | none (control) | 14.49 | 14.49 | no (AUC 0.53, p = 0.37) |
+| FD001 held-out engines | none (control) | 14.49 | 14.49 | no (AUC 0.53, p = 0.36) |
 | FD003 | new fault mode | 26.35 | 14.83 | yes (3 sensors, p = 0.01) |
 | FD002 | new operating conditions | 45.20 | 14.40 | yes (14 sensors, p = 0.01) |
 
@@ -84,7 +84,7 @@ engines that neither has seen, while keeping at least 85% coverage:
 
 | Incoming fleet | Drift (AUC, p) | Retrained | RMSE champion → challenger | Cost vs oracle | Promoted |
 |---|---|---|---|---|---|
-| FD001 held-out engines | 0.55, p = 0.20 | no | – | – | – |
+| FD001 held-out engines | 0.57, p = 0.11 | no | – | – | – |
 | FD003 | 0.71, p = 0.01 | yes | 21.39 → 13.38 | 1.32× → 1.04× | yes |
 | FD002 | 1.00, p = 0.01 | yes | 44.66 → 16.66 | 5.02× → 1.09× | yes |
 

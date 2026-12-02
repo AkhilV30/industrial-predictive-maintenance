@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -169,3 +170,14 @@ def test_trajectory_matches_pointwise_prediction(bundle: Path, fake_cmapss: Path
     assert traj["rul"].iloc[-1] == pytest.approx(last.rul)
     assert traj["interval_low"].iloc[-1] == pytest.approx(last.interval_low)
     assert (traj["interval_low"] <= traj["rul"]).all()
+
+
+def test_domain_classifier_folds_always_hold_both_fleets(prepared) -> None:  # type: ignore[no-untyped-def]
+    """Unbalanced fleets (many reference engines, few incoming) must not yield nan AUCs."""
+    fit = prepared.fit
+    units = np.unique(fit.unit)
+    few = np.isin(fit.unit, units[:3])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # sklearn warns when a fold has one class
+        auc, p = domain_classifier_test(fit.subset(~few), fit.subset(few), n_permutations=9)
+    assert np.isfinite(auc) and 0 < p <= 1
