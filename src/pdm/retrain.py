@@ -218,8 +218,8 @@ def retrain_if_drifted(
     drift = detect_drift(
         champ.normalizer.transform(reference),
         champ.normalizer.transform(new_fleet),
-        ref_w.x,
-        new_w.x,
+        ref_w,
+        new_w,
         features,
     )
     logger.info("drift report: %s", drift.as_dict())

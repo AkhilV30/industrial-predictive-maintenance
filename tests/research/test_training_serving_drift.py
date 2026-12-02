@@ -10,9 +10,10 @@ from fastapi.testclient import TestClient
 
 from pdm.config import ExperimentConfig, TrainConfig
 from pdm.data.cmapss import COLUMNS, load_subset
+from pdm.data.windows import WindowSet
 from pdm.pipeline import prepare_subset
 from pdm.serving.bundle import RULPredictor, write_bundle
-from pdm.shift.drift import detect_drift, ks_drift
+from pdm.shift.drift import detect_drift, domain_classifier_test, healthy_baseline, ks_drift
 from pdm.training.trainer import FittedModel, fit_model
 from pdm.uncertainty.conformal import ConformalCalibrator
 from pdm.uncertainty.ensemble import ensemble_stats
@@ -56,13 +57,30 @@ def test_drift_detectors(fake_cmapss: Path, prepared) -> None:  # type: ignore[n
     raw = load_subset("FD001", fake_cmapss)
     frame = prepared.normalizer.transform(raw.train)
     sensors = prepared.features
-    _, _, n_same = ks_drift(frame[frame.unit <= 20], frame[frame.unit > 20], sensors)
+    early = healthy_baseline(frame, sensors, 30)
+    assert len(early) == frame.unit.nunique()  # one row per engine
+    _, _, n_same = ks_drift(early[early.index <= 20], early[early.index > 20], sensors)
     assert n_same == 0
     shifted = frame.copy()
     shifted[sensors] += 2.0
-    report = detect_drift(frame, shifted, prepared.fit.x, prepared.fit.x + 2.0, sensors)
+    moved = WindowSet(
+        prepared.fit.x + 2.0,
+        prepared.fit.y,
+        prepared.fit.y_true,
+        prepared.fit.unit,
+        prepared.fit.cycle,
+    )
+    report = detect_drift(frame, shifted, prepared.fit, moved, sensors, n_permutations=9)
     assert report.drift_detected and report.n_drifted_sensors == len(sensors)
-    assert report.domain_auc > 0.95
+    assert report.domain_auc > 0.95 and report.domain_pvalue == pytest.approx(0.1)
+
+
+def test_domain_classifier_null_is_not_flagged(prepared) -> None:  # type: ignore[no-untyped-def]
+    fit = prepared.fit
+    units = np.unique(fit.unit)
+    half = np.isin(fit.unit, units[: len(units) // 2])
+    auc, p = domain_classifier_test(fit.subset(half), fit.subset(~half), n_permutations=19)
+    assert p > 0.05, (auc, p)
 
 
 def _write_bundle(prepared, root: Path, model: str = "cnn") -> Path:  # type: ignore[no-untyped-def]

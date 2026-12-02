@@ -586,8 +586,8 @@ def write_shift(paths: Paths, cfg: ExperimentConfig, data_dir: str | None) -> di
         cur_frame = src.normalizer.transform(cur_rows)
         cur_windows = make_windows(
             cur_frame, INFORMATIVE_SENSORS, cfg.data.window, cfg.data.rul_cap
-        ).x
-        drift = detect_drift(ref_frame, cur_frame, src.fit.x, cur_windows, INFORMATIVE_SENSORS)
+        )
+        drift = detect_drift(ref_frame, cur_frame, src.fit, cur_windows, INFORMATIVE_SENSORS)
         in_domain = load_uq(paths, target)
         in_rmse = (
             regression_report(in_domain.test_y, in_domain.test_stats[0])["rmse"]

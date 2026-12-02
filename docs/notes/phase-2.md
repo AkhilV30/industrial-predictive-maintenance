@@ -50,25 +50,34 @@ the conformal guarantees survive when exchangeability breaks (they should not,
 and the size of the failure is the finding), and can drift be detected from
 sensor data before labels arrive.
 
-Two detectors:
+Two detectors, both built on one rule: **the engine is the unit of evidence**.
+Rows and windows of one engine are strongly correlated, so treating thousands of
+rows as independent samples makes every test fire.
 
-- **Healthy-baseline KS test**: per-sensor two-sample KS on the first 30 cycles
-  of every engine, Bonferroni-corrected and with a minimum effect size (KS
-  statistic > 0.1), since with thousands of rows tiny irrelevant differences are
-  always significant. Early cycles only, because test engines are cut off
-  earlier in life than training engines and would otherwise look "drifted".
-- **Domain classifier AUC**: logistic regression on window features,
-  cross-validated, separating reference from incoming windows. Near 0.5 means
-  indistinguishable; above 0.75 is flagged. It also sees changes in how engines
-  degrade, which the healthy baseline cannot.
+- **Healthy-baseline KS test**: for each engine, average every sensor over its
+  first 30 cycles (all engines are healthy then, and engines observed for
+  different lengths of time stay comparable); then a two-sample KS test per
+  sensor on those per-engine averages, Bonferroni-corrected, with a minimum
+  effect size (KS statistic > 0.1).
+- **Domain classifier**: logistic regression on window features separating
+  reference from incoming windows, cross-validated with folds *grouped by
+  engine*. Its significance comes from a permutation test that reshuffles which
+  engines belong to which fleet (99 permutations, flag at p ≤ 0.01; strict,
+  because a false alarm triggers a full retraining). It also
+  sees changes in how engines degrade, which the healthy baseline cannot.
 
-Both detectors compare FD001's fit engines with *complete* run-to-failure
-engines of the incoming fleet, and FD001's own held-out engines serve as the
-no-shift control that any threshold must pass. An early version compared
-against the truncated official test engines; those are younger on average, and
-the domain classifier separated them from the training fleet even with no
-shift at all. That is a false alarm caused by the comparison, not by the data,
-and it is the kind of mistake a control row exists to catch.
+Both compare FD001's fit engines with *complete* run-to-failure engines of the
+incoming fleet, and FD001's own held-out engines serve as a no-shift control.
+
+**How this was found.** The first version ran the KS test on all early-life
+rows, cross-validated the classifier over shuffled windows and flagged AUC >
+0.75. On the control (FD001 held-out engines, the same fleet) it reported two
+drifted sensors and an AUC of 0.73: a false alarm. Rows from the same engine
+were counted as independent evidence, and the classifier scored well by
+recognizing individual engines across folds. Even with grouped folds, the AUC
+of two random halves of FD001 ranged from about 0.35 to 0.7 across splits, so
+no fixed AUC cutoff is safe with fleets of a few dozen engines; hence the
+permutation test.
 
 A notable failure mode surfaced here: under the FD002 shift the ensemble's
 outputs saturate at the cap, so the members agree and the ensemble standard
