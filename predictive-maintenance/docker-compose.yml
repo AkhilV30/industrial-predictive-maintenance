@@ -1,15 +1,13 @@
 # Predictive Maintenance System - Complete Stack
 #
-# IMPORTANT: Start infrastructure services FIRST before running this compose file!
+# Application services depend on the infrastructure defined in
+# infra/kafka/docker-compose.yml (Kafka, TimescaleDB, Redis, MinIO), so the two
+# files must be loaded together; on its own this file fails with
+# "depends on undefined service". From this directory, after `make data export`
+# at the repository root:
 #
-# Step 1: Start infrastructure (Kafka, TimescaleDB, Redis, MinIO)
-#   cd infra/kafka && docker-compose up -d
-#
-# Step 2: Wait for infrastructure to be healthy (~30 seconds)
-#   docker-compose ps
-#
-# Step 3: Start application services
-#   cd ../.. && docker-compose up -d
+#   docker compose -f infra/kafka/docker-compose.yml -f docker-compose.yml \
+#       --project-directory . up -d --build
 #
 # Services in this file:
 # - Data Loader (C-MAPSS Streamer)
@@ -18,8 +16,7 @@
 # - Streamlit Dashboard
 # - Grafana Monitoring
 # - MLflow Tracking
-
-version: "3.8"
+# - Streaming RUL worker and retraining scheduler
 
 services:
   # =============================================================================
