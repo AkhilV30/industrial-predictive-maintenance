@@ -102,9 +102,14 @@ services:
 
       # Uncertainty-aware RUL bundle served at /v2 (see models/README.md)
       PDM_BUNDLE: "/app/models/FD001"
+      # Protects POST /v2/model/reload when set (empty = no token, local use only)
+      PDM_ADMIN_TOKEN: "${PDM_ADMIN_TOKEN:-}"
 
     volumes:
       - inference-cache:/app/cache
+      # Shared with the retraining scheduler, so a promoted bundle can be served
+      # via POST /v2/model/reload without rebuilding the image.
+      - ../models:/app/models:ro
     networks:
       - pm-network
     restart: unless-stopped
@@ -139,6 +144,8 @@ services:
       DB_NAME: "predictive_maintenance"
       DB_USER: "pmuser"
       DB_PASSWORD: "${DB_PASSWORD:-pmpassword}"
+    volumes:
+      - ../models:/app/models:ro
     networks:
       - pm-network
     restart: unless-stopped
@@ -332,9 +339,11 @@ services:
       AWS_SECRET_ACCESS_KEY: "minioadmin"
       MLFLOW_S3_ENDPOINT_URL: "http://minio:9000"
       PDM_BUNDLE: "/app/models/FD001"
+      PDM_ADMIN_TOKEN: "${PDM_ADMIN_TOKEN:-}"
     volumes:
-      # Champion bundle and candidates (a promoted bundle replaces models/FD001;
-      # restart inference-api and rul-worker to serve it).
+      # Champion bundle and candidates. A promoted bundle replaces models/FD001;
+      # the scheduler then calls inference-api's /v2/model/reload (rul-worker
+      # needs a restart).
       - ../models:/app/models
       # C-MAPSS files from `make data`
       - ../data/raw/CMAPSS:/data/CMAPSS:ro

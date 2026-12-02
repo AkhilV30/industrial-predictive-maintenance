@@ -124,7 +124,12 @@ def test_service_pipeline_promotes_in_place(
     shutil.copytree(ridge_bundle, champion)
     config = {
         "pipeline": {"auto_deploy": True, "require_approval": False, "min_coverage": 0.5},
-        "bundles": {"champion": str(champion), "candidates_dir": str(tmp_path / "candidates")},
+        "bundles": {
+            "champion": str(champion),
+            "candidates_dir": str(tmp_path / "candidates"),
+            # Nothing listens here: a failed reload call must not fail the promotion.
+            "reload_urls": ["http://127.0.0.1:9/v2/model/reload"],
+        },
         "data_dir": str(fake_cmapss),
         "reference": {"subset": "FD001"},
         "incoming": {"source": "subset", "subset": "FD002"},

@@ -61,8 +61,10 @@ cycle:
 The weekly `retrain-scheduler` service is a thin adapter over this function
 (config in `predictive-maintenance/ml_pipeline/retrain/config`). A passing
 challenger waits in `models/candidates/` for approval by default; with
-auto-deploy it replaces the champion in place and keeps the previous one for
-rollback. `pdm retrain-study` runs the loop from the FD001 bundle against FD001
+auto-deploy it replaces the champion in place, keeps the previous one for
+rollback, and asks the API to load it through `POST /v2/model/reload` (which
+validates the new bundle before swapping, and is token-protected when
+`PDM_ADMIN_TOKEN` is set). `pdm retrain-study` runs the loop from the FD001 bundle against FD001
 held-out engines (control: should not retrain), FD003 and FD002, and writes
 `results/tables/retrain.md`.
 

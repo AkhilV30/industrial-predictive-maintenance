@@ -8,6 +8,10 @@ pipeline:
 bundles:
   champion: /app/models/FD001          # overridden by $PDM_BUNDLE
   candidates_dir: /app/models/candidates
+  # Services to tell about a promotion (POST /v2/model/reload). The streaming
+  # worker has no HTTP endpoint; restart it to serve a promoted bundle.
+  reload_urls:
+    - http://inference-api:8000/v2/model/reload
 
 # Training settings for challengers (window, model params, seeds).
 experiment_config: /opt/pdm/configs/default.yaml

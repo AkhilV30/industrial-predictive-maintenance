@@ -7,6 +7,7 @@ Mounted by the legacy inference service (``/v2``) and runnable on its own::
 
 from __future__ import annotations
 
+import hmac
 import itertools
 import os
 import time
@@ -14,7 +15,7 @@ from functools import lru_cache
 from typing import Any
 
 import pandas as pd
-from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
 from pdm.serving.bundle import RULPredictor
@@ -63,10 +64,20 @@ class RULResponse(BaseModel):
     latency_ms: float
 
 
+def bundle_path() -> str:
+    return os.environ.get("PDM_BUNDLE", "models/FD001")
+
+
 @lru_cache(maxsize=1)
 def get_predictor() -> RULPredictor:
-    bundle = os.environ.get("PDM_BUNDLE", "models/FD001")
-    return RULPredictor(bundle)
+    return RULPredictor(bundle_path())
+
+
+def require_admin(x_admin_token: str | None = Header(default=None)) -> None:
+    """If ``PDM_ADMIN_TOKEN`` is set, admin endpoints need it in ``X-Admin-Token``."""
+    expected = os.environ.get("PDM_ADMIN_TOKEN")
+    if expected and not (x_admin_token and hmac.compare_digest(x_admin_token, expected)):
+        raise HTTPException(status_code=401, detail="invalid or missing admin token")
 
 
 router = APIRouter(prefix="/v2", tags=["rul-v2"])
@@ -76,6 +87,24 @@ router = APIRouter(prefix="/v2", tags=["rul-v2"])
 def model_info(predictor: RULPredictor = Depends(get_predictor)) -> dict[str, Any]:
     """Bundle metadata: model family, ensemble size, window and policy threshold."""
     return predictor.info
+
+
+@router.post("/model/reload", dependencies=[Depends(require_admin)])
+def reload_model() -> dict[str, Any]:
+    """Load the bundle at ``$PDM_BUNDLE`` again, e.g. after retraining promoted a challenger.
+
+    The new bundle is loaded and validated before the cached one is replaced, so
+    a missing or broken bundle leaves the service on the model it was serving.
+    """
+    try:
+        fresh = RULPredictor(bundle_path())
+    except (OSError, ValueError, KeyError) as err:
+        raise HTTPException(
+            status_code=503, detail=f"bundle not reloaded, still serving the previous one: {err}"
+        ) from err
+    get_predictor.cache_clear()
+    get_predictor()
+    return fresh.info
 
 
 @router.post("/rul", response_model=RULResponse)

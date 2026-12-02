@@ -19,8 +19,11 @@ One cycle:
 4. **Promote** only if the challenger has lower RMSE and coverage of at least
    `min_coverage`. The new bundle is written to `candidates_dir/<timestamp>`
    with the comparison in its manifest. With `auto_deploy: true` and
-   `require_approval: false` it replaces the champion in place; the previous
-   champion is kept as `<champion>.previous` for rollback.
+   `require_approval: false` it replaces the champion in place, keeps the
+   previous champion as `<champion>.previous` for rollback, and calls
+   `POST /v2/model/reload` on each URL in `bundles.reload_urls` so the API
+   serves the new model without a restart (send `X-Admin-Token` when
+   `PDM_ADMIN_TOKEN` is set). The streaming worker picks it up on restart.
 
 ```bash
 # from the repository root, with the FD001 bundle exported to models/FD001

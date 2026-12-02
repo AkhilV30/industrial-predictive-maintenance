@@ -53,6 +53,7 @@ class RetrainingPipeline:
         bundles = self.config["bundles"]
         self.champion_dir = Path(os.environ.get("PDM_BUNDLE", bundles["champion"]))
         self.candidates_dir = Path(bundles["candidates_dir"])
+        self.reload_urls: list[str] = list(bundles.get("reload_urls") or [])
         exp_cfg = self.config.get("experiment_config")
         self.exp_cfg = ExperimentConfig.from_yaml(exp_cfg) if exp_cfg else ExperimentConfig()
         self.data_dir: str | None = self.config.get("data_dir")
@@ -161,6 +162,25 @@ class RetrainingPipeline:
         logger.info(
             "Promoted %s to %s (previous kept at %s)", candidate, self.champion_dir, previous
         )
+        self._notify_reload()
+
+    def _notify_reload(self) -> None:
+        """Ask running APIs to load the promoted bundle (``POST /v2/model/reload``).
+
+        A failed call is logged, not raised: the bundle is already promoted on
+        disk and the service picks it up on its next restart.
+        """
+        import urllib.request
+
+        token = os.environ.get("PDM_ADMIN_TOKEN")
+        headers = {"X-Admin-Token": token} if token else {}
+        for url in self.reload_urls:
+            request = urllib.request.Request(url, method="POST", headers=headers)
+            try:
+                with urllib.request.urlopen(request, timeout=30) as resp:
+                    logger.info("Reloaded bundle at %s (HTTP %s)", url, resp.status)
+            except OSError:
+                logger.exception("Could not reload %s; it loads the bundle on restart", url)
 
     def _log_mlflow(self, decision: RetrainDecision, reason: str) -> None:
         cfg = self.config.get("mlflow", {})
