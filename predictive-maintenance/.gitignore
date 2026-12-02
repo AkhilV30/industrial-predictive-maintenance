@@ -87,10 +87,5 @@ Thumbs.db
 tmp/
 temp/
 
-# Ignore all .md files
-*.md
-
-# But don't ignore readme.md variants
-!readme.md
-!README.md
-!Readme.md
+# Local environment troubleshooting notes (not part of the project docs)
+ml_pipeline/train/FIX_ENVIRONMENT.md
