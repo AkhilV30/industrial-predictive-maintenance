@@ -1,0 +1,12 @@
+# Dependencies for the streaming services' unit tests (no Docker services needed).
+# The full stack (Kafka, TimescaleDB, MLflow, Grafana) runs via docker-compose.yml.
+numpy>=1.26
+pandas>=2.1
+scipy>=1.11
+scikit-learn>=1.4
+pyyaml>=6.0
+kafka-python>=2.0.2
+psycopg2-binary>=2.9.9
+redis>=5.0
+prometheus-client>=0.19
+pytest>=8.0
