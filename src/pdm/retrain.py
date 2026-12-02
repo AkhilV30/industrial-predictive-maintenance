@@ -48,7 +48,7 @@ from pdm.decision.policy import (
     tune_threshold,
 )
 from pdm.evaluation.metrics import rmse
-from pdm.experiments.store import Paths
+from pdm.experiments.store import Paths, write_table
 from pdm.serving.bundle import RULPredictor, write_bundle
 from pdm.shift.drift import DriftReport, detect_drift
 from pdm.training.trainer import FittedModel, fit_model
@@ -388,7 +388,7 @@ def _write_table(rows: list[dict[str, Any]], tables: Path) -> None:
     records = []
     for r in rows:
         rec: dict[str, Any] = {
-            "shift": f"{r['source']} -> {r['target']}",
+            "shift": f"{r['source']} → {r['target']}",
             "drift AUC": r["drift"]["domain_auc"],
             "drifted sensors": r["drift"]["n_drifted_sensors"],
             "retrained": r["retrained"],
@@ -401,7 +401,4 @@ def _write_table(rows: list[dict[str, Any]], tables: Path) -> None:
         rec["promoted"] = r["promoted"]
         rec["reason"] = r["reason"]
         records.append(rec)
-    frame = pd.DataFrame(records)
-    tables.mkdir(parents=True, exist_ok=True)
-    frame.to_csv(tables / "retrain.csv", index=False)
-    (tables / "retrain.md").write_text(frame.to_markdown(index=False, floatfmt=".3f") + "\n")
+    write_table(pd.DataFrame(records), tables / "retrain")

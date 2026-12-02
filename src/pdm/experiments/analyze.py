@@ -35,7 +35,7 @@ from pdm.decision.policy import (
 )
 from pdm.evaluation.metrics import regression_report
 from pdm.experiments.plotting import BAND, NEUTRAL, SERIES, new_figure, save
-from pdm.experiments.store import Paths, UQData, load_runs, load_uq
+from pdm.experiments.store import Paths, UQData, load_runs, load_uq, write_table
 from pdm.pipeline import prepare_subset
 from pdm.shift.drift import detect_drift
 from pdm.training.trainer import FittedModel
@@ -86,15 +86,6 @@ FAILURE_COST_RATIOS = (2.0, 5.0, 10.0, 20.0, 50.0)
 
 def _fmt(mean: float, std: float, digits: int = 2) -> str:
     return f"{mean:.{digits}f} ± {std:.{digits}f}"
-
-
-def _write_table(df: pd.DataFrame, path: Path, note: str = "") -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(path.with_suffix(".csv"), index=False)
-    text = df.to_markdown(index=False)
-    if note:
-        text += f"\n\n{note}\n"
-    path.with_suffix(".md").write_text(text + "\n")
 
 
 # --------------------------------------------------------------------------- benchmark
@@ -174,14 +165,14 @@ def write_benchmark(paths: Paths, cfg: ExperimentConfig, agg: pd.DataFrame) -> d
             {"Model": f"*{name}, reported*", **{s: f"*{values[s]:.2f}*" for s in subsets}}
         )
     n_seeds = int(agg["n_seeds"].max())
-    _write_table(
+    write_table(
         pd.DataFrame(rmse_rows),
         paths.tables / "benchmark_rmse",
         f"RMSE in cycles on the official test sets (last window per engine, true RUL "
         f"capped at {cfg.data.rul_cap:.0f}); mean ± std over {n_seeds} seeds. "
         "Italic rows are published numbers under their own protocols.",
     )
-    _write_table(
+    write_table(
         pd.DataFrame(score_rows),
         paths.tables / "benchmark_phm08",
         f"PHM08 score (lower is better); mean ± std over {n_seeds} seeds.",
@@ -288,7 +279,7 @@ def write_ablations(paths: Paths, cfg: ExperimentConfig, agg: pd.DataFrame) -> d
             )
             out[f"{variant}_{subset}"] = round(with_[0] - without[0], 2)
     if rows:
-        _write_table(
+        write_table(
             pd.DataFrame(rows),
             paths.tables / "ablations",
             "Test RMSE (cycles), mean ± std over seeds. Negative change = the component helps.",
@@ -334,7 +325,7 @@ def write_uncertainty(paths: Paths, cfg: ExperimentConfig) -> dict[str, Any]:
             )
             summary[f"{subset}_{method}"] = {k: round(v, 3) for k, v in m.items()}
         summary[f"{subset}_ensemble_rmse"] = round(acc["rmse"], 2)
-    _write_table(
+    write_table(
         pd.DataFrame(rows),
         paths.tables / "uncertainty",
         f"90% intervals for a {len(next(iter(data.values())).test_members)}-member "
@@ -510,7 +501,7 @@ def write_policies(paths: Paths, cfg: ExperimentConfig) -> dict[str, Any]:
                 }
             )
     n_engines = {s: len(np.unique(d.hold_unit)) for s, d in data.items()}
-    _write_table(
+    write_table(
         pd.DataFrame(rows),
         paths.tables / "policies",
         f"Simulated on held-out run-to-failure engines ({n_engines}); failure cost = "
@@ -612,7 +603,7 @@ def write_shift(paths: Paths, cfg: ExperimentConfig, data_dir: str | None) -> di
             "mean_sigma": round(float(sd.mean()), 2),
             **drift.as_dict(),
         }
-    _write_table(
+    write_table(
         pd.DataFrame(rows),
         paths.tables / "shift",
         f"{len(models)}-member {MODEL_LABELS.get(cfg.uq_model, cfg.uq_model)} ensemble "

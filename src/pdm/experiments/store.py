@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import pandas as pd
 
 from pdm.uncertainty.ensemble import ensemble_stats
 
@@ -82,3 +83,50 @@ def load_uq(paths: Paths, subset: str) -> UQData | None:
         hold_mc=mc_run["holdout_mc"] if mc_run else None,
         test_mc=mc_run["test_mc"] if mc_run else None,
     )
+
+
+def write_table(df: pd.DataFrame, path: Path, note: str = "") -> None:
+    """Write ``path`` as .md (with optional note), .csv and .tex (booktabs)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(path.with_suffix(".csv"), index=False)
+    text = df.to_markdown(index=False)
+    if note:
+        text += f"\n\n{note}\n"
+    path.with_suffix(".md").write_text(text + "\n")
+    path.with_suffix(".tex").write_text(latex_table(df))
+
+
+_LATEX_ESCAPES = {
+    "\\": r"\textbackslash{}",
+    "&": r"\&",
+    "%": r"\%",
+    "#": r"\#",
+    "_": r"\_",
+    "±": r"$\pm$",
+    "≥": r"$\geq$",
+    "→": r"$\to$",
+}
+
+
+def _latex_cell(value: object) -> str:
+    if value is None or (isinstance(value, float) and np.isnan(value)):
+        return "--"
+    text = f"{value:.3f}" if isinstance(value, float) else str(value)
+    for raw, escaped in _LATEX_ESCAPES.items():
+        text = text.replace(raw, escaped)
+    return text
+
+
+def latex_table(df: pd.DataFrame) -> str:
+    """A booktabs ``tabular`` for the technical report (``\\input`` from reports/)."""
+    lines = [
+        r"\begin{tabular}{l" + "r" * (df.shape[1] - 1) + "}",
+        r"\toprule",
+        " & ".join(_latex_cell(c) for c in df.columns) + r" \\",
+        r"\midrule",
+    ]
+    lines += [
+        " & ".join(_latex_cell(v) for v in row) + r" \\" for row in df.itertuples(index=False)
+    ]
+    lines += [r"\bottomrule", r"\end{tabular}", ""]
+    return "\n".join(lines)
