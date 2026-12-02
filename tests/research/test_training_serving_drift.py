@@ -140,3 +140,14 @@ def test_api_end_to_end(bundle: Path, fake_cmapss: Path, monkeypatch: pytest.Mon
     assert client.post("/v2/rul", json=payload).status_code == 422
     api.get_predictor.cache_clear()
     os.environ.pop("PDM_BUNDLE", None)
+
+
+def test_trajectory_matches_pointwise_prediction(bundle: Path, fake_cmapss: Path) -> None:
+    predictor = RULPredictor(bundle)
+    hist = _history(fake_cmapss)
+    traj = predictor.trajectory(hist)
+    assert len(traj) == len(hist) - predictor.window + 1
+    last = predictor.predict(hist)
+    assert traj["rul"].iloc[-1] == pytest.approx(last.rul)
+    assert traj["interval_low"].iloc[-1] == pytest.approx(last.interval_low)
+    assert (traj["interval_low"] <= traj["rul"]).all()

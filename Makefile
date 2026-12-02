@@ -18,8 +18,8 @@ test:  ## unit and end-to-end tests (synthetic data, no download needed)
 	$(PY) -m pytest tests/research
 
 lint:  ## ruff lint and format check
-	ruff check src tests/research scripts
-	ruff format --check src tests/research scripts
+	ruff check src tests/research scripts demo predictive-maintenance/ml_pipeline/retrain
+	ruff format --check src tests/research scripts demo predictive-maintenance/ml_pipeline/retrain
 
 typecheck:  ## mypy (strict defs) on the research core
 	mypy

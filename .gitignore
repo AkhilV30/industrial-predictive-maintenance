@@ -34,3 +34,6 @@ docs/archive/
 reports/*.aux
 reports/*.log
 reports/*.out
+models/candidates/
+models/*.previous/
+models/*.staging/

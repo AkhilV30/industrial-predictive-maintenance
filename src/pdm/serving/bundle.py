@@ -170,7 +170,7 @@ class RULPredictor:
     def info(self) -> dict[str, Any]:
         return {k: v for k, v in self.manifest.items() if k != "features"}
 
-    def _windows(self, history: pd.DataFrame) -> np.ndarray:
+    def _windows(self, history: pd.DataFrame, last_only: bool = True) -> np.ndarray:
         missing = [c for c in ("cycle", *SETTING_COLS, *self.features) if c not in history]
         if missing:
             raise ValueError(f"history is missing columns: {missing}")
@@ -181,7 +181,7 @@ class RULPredictor:
         frame["unit"] = 0
         frame["rul"] = 0.0
         norm = self.normalizer.transform(frame[[*COLUMNS, "rul"]].sort_values("cycle"))
-        return make_windows(norm, self.features, self.window, self.cap, last_only=True).x
+        return make_windows(norm, self.features, self.window, self.cap, last_only=last_only).x
 
     def predict(
         self, history: pd.DataFrame, level: float = 0.9, risk_horizon: int | None = None
@@ -215,4 +215,29 @@ class RULPredictor:
             maintenance_recommended=bool(lower[0] <= threshold),
             replace_threshold=threshold,
             cycles_observed=len(history),
+        )
+
+    def trajectory(self, history: pd.DataFrame, level: float = 0.9) -> pd.DataFrame:
+        """Predictions at every cycle from the first full window to the end of ``history``.
+
+        Returns one row per cycle with ``rul``, ``interval_low``, ``interval_high``,
+        ``rul_lower_bound``, ``failure_probability`` and ``maintenance_recommended``.
+        """
+        history = history.sort_values("cycle").reset_index(drop=True)
+        x = self._windows(history, last_only=False)
+        cycles = history["cycle"].to_numpy()[-len(x) :]
+        mu, sd = ensemble_stats(np.stack([m.predict(x) for m in self.members]))
+        lo, hi = self.calibrator.interval(mu, sd, 1 - level)
+        lower = self.calibrator.lower(mu, sd, float(self.policy["alpha"]))
+        risk = self.calibrator.cdf(float(self.policy["lead_time"]), mu, sd)
+        return pd.DataFrame(
+            {
+                "cycle": cycles,
+                "rul": mu,
+                "interval_low": lo,
+                "interval_high": hi,
+                "rul_lower_bound": lower,
+                "failure_probability": risk,
+                "maintenance_recommended": lower <= float(self.policy["replace_threshold"]),
+            }
         )
