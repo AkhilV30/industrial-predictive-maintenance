@@ -3,7 +3,7 @@ PY ?= python
 WORKERS ?= 4
 CONFIG ?= configs/default.yaml
 
-.PHONY: help install data test lint typecheck smoke benchmark uq analyze export reproduce serve loadtest demo clean
+.PHONY: help install data test lint typecheck smoke benchmark uq analyze export retrain-study reproduce serve loadtest demo clean
 
 help:  ## show targets
 	@grep -E '^[a-z]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -41,10 +41,13 @@ analyze:  ## build tables, figures and results/summary.json
 export:  ## export serving bundles for every subset
 	for s in FD001 FD002 FD003 FD004; do $(PY) -m pdm --config $(CONFIG) export --subset $$s; done
 
-reproduce: benchmark uq analyze export  ## everything, from raw data to serving bundles
+retrain-study:  ## drift -> retrain -> champion/challenger gate, from the FD001 bundle
+	$(PY) -m pdm --config $(CONFIG) retrain-study --champion models/FD001
+
+reproduce: benchmark uq analyze export retrain-study  ## everything, raw data to bundles
 
 serve:  ## run the uncertainty-aware RUL API on :8000
-	PDM_BUNDLE=artifacts/serving/FD001 uvicorn pdm.serving.api:app --host 0.0.0.0 --port 8000
+	PDM_BUNDLE=models/FD001 uvicorn pdm.serving.api:app --host 0.0.0.0 --port 8000
 
 loadtest:  ## 60 s Locust load test against a running `make serve`
 	locust -f scripts/locustfile.py --headless -u 20 -r 5 -t 60s --host http://localhost:8000 \

@@ -55,7 +55,7 @@ def verify(dest: Path) -> list[str]:
 
 def download(dest: Path) -> None:
     print(f"Downloading {URL}")
-    with urllib.request.urlopen(URL, timeout=120) as resp:  # noqa: S310 - fixed https URL
+    with urllib.request.urlopen(URL, timeout=120) as resp:
         outer = zipfile.ZipFile(io.BytesIO(resp.read()))
     inner_name = next(n for n in outer.namelist() if n.endswith("CMAPSSData.zip"))
     inner = zipfile.ZipFile(io.BytesIO(outer.read(inner_name)))
@@ -70,11 +70,16 @@ def copy_local(src: Path, dest: Path) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--dest", default="data/raw/CMAPSS")
-    parser.add_argument("--from", dest="source", default=None,
-                        help="copy from a local folder instead of downloading")
+    parser.add_argument(
+        "--from",
+        dest="source",
+        default=None,
+        help="copy from a local folder instead of downloading",
+    )
     args = parser.parse_args()
     dest = Path(args.dest)
     dest.mkdir(parents=True, exist_ok=True)

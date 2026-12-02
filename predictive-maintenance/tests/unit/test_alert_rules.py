@@ -187,3 +187,43 @@ class TestAlert:
         alert.resolve()
         # Status should no longer be TRIGGERED
         assert str(alert.status).upper() != "TRIGGERED"
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Decision-policy rules shipped in alerting/config/alert_config.yaml
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+def _shipped_policy_rules():
+    import os
+
+    import yaml
+
+    path = os.path.join(os.path.dirname(__file__), "..", "..", "alerting", "config",
+                        "alert_config.yaml")
+    with open(path) as f:
+        rules = yaml.safe_load(f)["rules"]
+    keep = ("maintenance_recommended", "failure_risk_elevated")
+    return AlertRuleEngine({"rules": {k: rules[k] for k in keep}})
+
+
+def _v2_event(recommended, risk):
+    return {"equipment_id": "ENGINE_0001", "rul": 18.0, "rul_lower_90": 9.5,
+            "replace_threshold": 12.0, "risk_horizon": 10,
+            "failure_probability": risk, "maintenance_recommended": recommended}
+
+
+@pytest.mark.unit
+class TestPolicyRules:
+    def test_replace_now_is_critical(self):
+        alerts = _shipped_policy_rules().evaluate(_v2_event(True, 0.4))
+        assert [a.rule_id for a in alerts] == ["maintenance_recommended"]
+        assert alerts[0].severity == AlertSeverity.CRITICAL
+        assert "9.5" in alerts[0].message
+
+    def test_elevated_risk_is_warning(self):
+        alerts = _shipped_policy_rules().evaluate(_v2_event(False, 0.08))
+        assert [a.rule_id for a in alerts] == ["failure_risk_elevated"]
+
+    def test_healthy_engine_is_quiet(self):
+        assert _shipped_policy_rules().evaluate(_v2_event(False, 0.01)) == []

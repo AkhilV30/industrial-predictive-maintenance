@@ -1,10 +1,10 @@
 """
 Retraining Scheduler Service.
 
-Runs as a long-lived process that periodically:
-  1. Checks for data/concept drift via DriftDetector.
-  2. If drift is detected, triggers a full retraining cycle
-     via RetrainingPipeline.
+Runs as a long-lived process that periodically runs one
+``RetrainingPipeline`` cycle: a drift check against the champion's training
+fleet and, only if drift is found, retraining with a champion/challenger gate
+(see retrain/README.md).
 
 Uses APScheduler for cron-like execution so no external scheduler
 (Airflow, crontab) is needed.
@@ -13,6 +13,8 @@ Environment variables:
     RETRAIN_CRON_HOUR      — Hour for the weekly check (default: 2)
     RETRAIN_CRON_DAY_OF_WEEK — Day of week, 0=Mon..6=Sun (default: 6)
     MLFLOW_TRACKING_URI    — MLflow server URL (default: http://mlflow:5000)
+    RETRAIN_CONFIG_PATH    — retraining config (default: retrain/config/retrain_config.yaml)
+    PDM_BUNDLE             — champion bundle directory
     SERVICE_NAME           — for structured logging (default: retrain-scheduler)
 """
 
@@ -24,7 +26,8 @@ from pathlib import Path
 
 # Try structured logging
 try:
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+    here = Path(__file__).resolve().parent
+    sys.path[:0] = [str(here), str(here.parent)]  # container layout, then repo layout
     from shared.logging_config import configure_logging
 
     configure_logging(service_name="retrain-scheduler")
@@ -51,9 +54,7 @@ RETRAIN_CONFIG_PATH = os.environ.get(
     str(Path(__file__).resolve().parent / "retrain" / "config" / "retrain_config.yaml"),
 )
 CRON_HOUR = int(os.environ.get("RETRAIN_CRON_HOUR", "2"))
-CRON_DAY_OF_WEEK = os.environ.get(
-    "RETRAIN_CRON_DAY_OF_WEEK", "sun"
-)  # APScheduler style
+CRON_DAY_OF_WEEK = os.environ.get("RETRAIN_CRON_DAY_OF_WEEK", "sun")  # APScheduler style
 
 
 def scheduled_retraining_check():

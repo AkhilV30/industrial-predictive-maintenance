@@ -169,13 +169,13 @@ class KafkaPredictionPipeline:
             )
 
             # For pyfunc models loaded from MLflow, use .predict()
-            if hasattr(model, "predict"):
-                import numpy as np
+            if not hasattr(model, "predict"):
+                logger.warning("Model for %s has no predict(); skipping", equipment_id)
+                return None
+            import numpy as np
 
-                result = model.predict(processed)
-                rul = float(np.clip(result.flat[0], 0, 200))
-            else:
-                rul = 100.0  # safe default
+            result = model.predict(processed)
+            rul = float(np.clip(result.flat[0], 0, 200))
 
             inference_ms = (time.time() - start) * 1000
             health_status = self._inference_engine.get_health_status_from_rul(rul)
@@ -190,7 +190,9 @@ class KafkaPredictionPipeline:
                 "prediction_type": "rul",
                 "rul_cycles": rul,
                 "rul_hours": rul * 1.5,  # approximate conversion
-                "confidence": 0.85,
+                # This legacy point model has no calibrated uncertainty. The
+                # rul_stream_worker (pdm ensemble) publishes real intervals.
+                "confidence": None,
                 "health_status": health_status,
                 "model_name": model_meta.get("name", "lstm_rul_predictor"),
                 "model_version": model_meta.get("version", "unknown"),

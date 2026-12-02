@@ -6,6 +6,8 @@ Commands:
     uq         Train the uncertainty-study ensembles.
     analyze    Build every table and figure in results/ from the raw outputs.
     export     Export a serving bundle (ensemble + normalizer + conformal calibration).
+    retrain    Drift check on an incoming fleet; retrain, compare and promote if needed.
+    retrain-study  Run the retraining loop from FD001 against FD001, FD003 and FD002.
 """
 
 from __future__ import annotations
@@ -81,6 +83,38 @@ def cmd_export(args: argparse.Namespace) -> None:
     print(f"wrote {path}")
 
 
+def cmd_retrain(args: argparse.Namespace) -> None:
+    from pdm.data.cmapss import load_subset
+    from pdm.retrain import retrain_if_drifted
+
+    cfg = _config(args.config)
+    reference = load_subset(args.reference, args.data_dir).train
+    new_fleet = load_subset(args.new_fleet, args.data_dir).train
+    decision = retrain_if_drifted(
+        args.champion,
+        reference,
+        new_fleet,
+        cfg,
+        out_dir=args.out,
+        force=args.force,
+        seeds=tuple(args.seeds) if args.seeds else None,
+    )
+    print(json.dumps(decision.as_dict(), indent=2))
+
+
+def cmd_retrain_study(args: argparse.Namespace) -> None:
+    from pdm.retrain import retrain_study
+
+    rows = retrain_study(
+        _config(args.config),
+        args.champion,
+        data_dir=args.data_dir,
+        seeds=tuple(args.seeds) if args.seeds else None,
+    )
+    for r in rows:
+        print(f"{r['source']} -> {r['target']}: promoted={r['promoted']} ({r['reason']})")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pdm", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -113,8 +147,22 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("export", help="export a serving bundle")
     p.add_argument("--subset", default="FD001")
-    p.add_argument("--out", default="artifacts/serving")
+    p.add_argument("--out", default="models")
     p.set_defaults(func=cmd_export)
+
+    p = sub.add_parser("retrain", help="drift-triggered retraining with a promotion gate")
+    p.add_argument("--champion", default="models/FD001", help="bundle in service")
+    p.add_argument("--reference", default="FD001", help="subset the champion was trained on")
+    p.add_argument("--new-fleet", default="FD003", help="subset playing the incoming fleet")
+    p.add_argument("--out", default=None, help="write a promoted bundle here")
+    p.add_argument("--force", action="store_true", help="retrain even without drift")
+    p.add_argument("--seeds", type=int, nargs="*", default=None)
+    p.set_defaults(func=cmd_retrain)
+
+    p = sub.add_parser("retrain-study", help="retraining loop across shifted fleets")
+    p.add_argument("--champion", default="models/FD001")
+    p.add_argument("--seeds", type=int, nargs="*", default=None)
+    p.set_defaults(func=cmd_retrain_study)
     return parser
 
 

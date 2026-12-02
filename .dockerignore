@@ -1,0 +1,13 @@
+.git
+data
+archive
+artifacts
+artifacts_smoke
+results
+results_smoke
+mlruns
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+.venv
+venv

@@ -72,8 +72,8 @@ services:
   # =============================================================================
   inference-api:
     build:
-      context: ./inference_service
-      dockerfile: Dockerfile
+      context: ..  # repository root: the image installs the pdm package and models/
+      dockerfile: predictive-maintenance/inference_service/Dockerfile
     container_name: pm-inference-api
     depends_on:
       kafka:
@@ -103,19 +103,48 @@ services:
       HEALTH_WARNING_THRESHOLD: 0.7
       HEALTH_CRITICAL_THRESHOLD: 0.4
 
+      # Uncertainty-aware RUL bundle served at /v2 (see models/README.md)
+      PDM_BUNDLE: "/app/models/FD001"
+
     volumes:
-      - ./inference_service:/app
       - inference-cache:/app/cache
-      - ../archive/CMaps:/app/data/cmapss:ro # Mount C-MAPSS dataset (read-only)
     networks:
       - pm-network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 30s
       timeout: 10s
       retries: 5
       start_period: 30s
+
+  # =============================================================================
+  # STREAMING RUL WORKER (raw_sensor_data -> calibrated predictions -> alerts)
+  # =============================================================================
+  rul-worker:
+    build:
+      context: ..
+      dockerfile: predictive-maintenance/inference_service/Dockerfile
+    container_name: pm-rul-worker
+    command: ["python", "-m", "inference_service.consumer.rul_stream_worker"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+      timescaledb:
+        condition: service_healthy
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: "kafka:29092"
+      RAW_TOPIC: "raw_sensor_data"
+      PREDICTION_TOPIC: "failure_predictions"
+      PDM_BUNDLE: "/app/models/FD001"
+      DB_HOST: "timescaledb"
+      DB_PORT: 5432
+      DB_NAME: "predictive_maintenance"
+      DB_USER: "pmuser"
+      DB_PASSWORD: "${DB_PASSWORD:-pmpassword}"
+    networks:
+      - pm-network
+    restart: unless-stopped
 
   # =============================================================================
   # ALERT ENGINE SERVICE
@@ -284,8 +313,8 @@ services:
   # =============================================================================
   retrain-scheduler:
     build:
-      context: ./ml_pipeline
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: predictive-maintenance/ml_pipeline/Dockerfile
     container_name: pm-retrain-scheduler
     depends_on:
       timescaledb:
@@ -305,8 +334,13 @@ services:
       AWS_ACCESS_KEY_ID: "minioadmin"
       AWS_SECRET_ACCESS_KEY: "minioadmin"
       MLFLOW_S3_ENDPOINT_URL: "http://minio:9000"
+      PDM_BUNDLE: "/app/models/FD001"
     volumes:
-      - ./ml_pipeline:/app
+      # Champion bundle and candidates (a promoted bundle replaces models/FD001;
+      # restart inference-api and rul-worker to serve it).
+      - ../models:/app/models
+      # C-MAPSS files from `make data`
+      - ../data/raw/CMAPSS:/data/CMAPSS:ro
     networks:
       - pm-network
     restart: unless-stopped

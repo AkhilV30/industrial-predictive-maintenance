@@ -25,6 +25,23 @@ timescaledb:
 
 # Alert Rules
 rules:
+  # Decision-policy alerts (rul_v2 predictions from the pdm ensemble).
+  # maintenance_recommended is true when the 90% conformal lower bound on RUL
+  # falls below the replacement threshold tuned in results/tables/policies.md.
+  maintenance_recommended:
+    enabled: true
+    condition: "maintenance_recommended == True"
+    severity: "critical"
+    message: "Replace {equipment_id} now: RUL is at least {rul_lower_90} cycles with 90% confidence (threshold {replace_threshold}); failure risk within {risk_horizon} cycles {failure_probability}"
+    cooldown: 3600
+
+  failure_risk_elevated:
+    enabled: true
+    condition: "maintenance_recommended == False and failure_probability >= 0.05"
+    severity: "warning"
+    message: "{equipment_id}: {failure_probability} probability of failure within {risk_horizon} cycles; plan maintenance"
+    cooldown: 1800
+
   # RUL-based alerts
   rul_critical:
     enabled: true

@@ -5,10 +5,10 @@ fastapi>=0.109.0
 uvicorn[standard]>=0.27.0
 pydantic>=2.5.0
 
-# ML Libraries
-tensorflow>=2.15.0
-scikit-learn>=1.3.2
-numpy>=1.24.3
+# ML: the RUL model is the pdm research core (installed from the repo root
+# by the Dockerfile), which brings PyTorch, NumPy and scikit-learn.
+scikit-learn>=1.4
+numpy>=1.26
 
 # Model Registry
 mlflow>=2.10.0

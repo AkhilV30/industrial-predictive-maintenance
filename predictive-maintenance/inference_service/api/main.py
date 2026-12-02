@@ -53,6 +53,11 @@ from ..models.model_manager import model_manager
 from ..models.inference_engine import InferenceEngine
 from ..consumer import KafkaPredictionPipeline
 
+try:  # uncertainty-aware RUL endpoints from the research core (src/pdm)
+    from pdm.serving.api import router as rul_v2_router
+except ImportError:  # pragma: no cover - research core not installed
+    rul_v2_router = None
+
 
 logger = logging.getLogger(__name__)
 
@@ -136,6 +141,10 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 # Prometheus metrics router (no auth required)
 app.include_router(metrics_router)
+
+# /v2/rul: ensemble + conformal intervals + maintenance decision (see src/pdm/serving)
+if rul_v2_router is not None:
+    app.include_router(rul_v2_router)
 
 # Add CORS middleware
 app.add_middleware(
@@ -342,7 +351,7 @@ async def list_models():
 
 @app.post("/models/reload")
 @limiter.limit("5/hour")
-async def reload_models(req: Request, model_key: str = None):
+async def reload_models(request: Request, model_key: str = None):
     """
     Reload models from MLflow registry or local paths.
 
@@ -371,7 +380,7 @@ async def reload_models(req: Request, model_key: str = None):
 
 @app.post("/predict/rul", response_model=RULPredictionResponse)
 @limiter.limit("100/minute")
-async def predict_rul(request: RULPredictionRequest, req: Request):
+async def predict_rul(payload: RULPredictionRequest, request: Request):
     """
     Predict Remaining Useful Life (RUL)
 
@@ -389,13 +398,13 @@ async def predict_rul(request: RULPredictionRequest, req: Request):
 
         # Preprocess
         sequence = inference_engine.preprocess_sequence(
-            request.data.sequence, request.data.equipment_id
+            payload.data.sequence, payload.data.equipment_id
         )
 
         # Predict (instrumented)
         _rul_start = time.time()
         rul, confidence_interval = inference_engine.predict_rul(
-            model, sequence, return_confidence=request.return_confidence
+            model, sequence, return_confidence=payload.return_confidence
         )
         INFERENCE_LATENCY_SECONDS.labels(model="lstm").observe(time.time() - _rul_start)
         INFERENCE_REQUESTS_TOTAL.labels(model="lstm", status="success").inc()
@@ -404,7 +413,7 @@ async def predict_rul(request: RULPredictionRequest, req: Request):
         health_status = inference_engine.get_health_status_from_rul(rul)
 
         # Update RUL gauge
-        PREDICTION_RUL_HOURS.labels(equipment_id=request.data.equipment_id).set(
+        PREDICTION_RUL_HOURS.labels(equipment_id=payload.data.equipment_id).set(
             rul * 0.5
         )
 
@@ -413,7 +422,7 @@ async def predict_rul(request: RULPredictionRequest, req: Request):
         model_version = model_metadata.get("version", "unknown")
 
         return RULPredictionResponse(
-            equipment_id=request.data.equipment_id,
+            equipment_id=payload.data.equipment_id,
             rul_cycles=rul,
             rul_hours=rul * 0.5,  # approximate: 1 cycle ≈ 0.5 hours
             anomaly_score=None,
@@ -442,7 +451,7 @@ async def predict_rul(request: RULPredictionRequest, req: Request):
 
 @app.post("/predict/health", response_model=HealthPredictionResponse)
 @limiter.limit("100/minute")
-async def predict_health(request: HealthPredictionRequest, req: Request):
+async def predict_health(payload: HealthPredictionRequest, request: Request):
     """
     Predict Health Status
 
@@ -460,13 +469,13 @@ async def predict_health(request: HealthPredictionRequest, req: Request):
 
         # Preprocess
         features = inference_engine.preprocess_features(
-            request.data.features, request.data.equipment_id
+            payload.data.features, payload.data.equipment_id
         )
 
         # Predict (instrumented)
         _health_start = time.time()
         predicted_class, confidence, probabilities = inference_engine.predict_health(
-            model, features, return_probabilities=request.return_probabilities
+            model, features, return_probabilities=payload.return_probabilities
         )
         INFERENCE_LATENCY_SECONDS.labels(model="random_forest").observe(
             time.time() - _health_start
@@ -486,7 +495,7 @@ async def predict_health(request: HealthPredictionRequest, req: Request):
         }
 
         return HealthPredictionResponse(
-            equipment_id=request.data.equipment_id,
+            equipment_id=payload.data.equipment_id,
             health_status=predicted_class,
             health_status_code=status_codes.get(predicted_class),
             probabilities=probabilities,
@@ -511,7 +520,7 @@ async def predict_health(request: HealthPredictionRequest, req: Request):
 
 @app.post("/predict/batch", response_model=BatchPredictionResponse)
 @limiter.limit("100/minute")
-async def predict_batch(request: BatchPredictionRequest, req: Request):
+async def predict_batch(payload: BatchPredictionRequest, request: Request):
     """
     Batch RUL Predictions
 
@@ -535,7 +544,7 @@ async def predict_batch(request: BatchPredictionRequest, req: Request):
         model_version = model_metadata.get("version", "unknown")
 
         # Process each sequence
-        for seq_data in request.sequences:
+        for seq_data in payload.sequences:
             try:
                 # Preprocess
                 sequence = inference_engine.preprocess_sequence(
@@ -587,7 +596,7 @@ async def predict_batch(request: BatchPredictionRequest, req: Request):
 
 @app.post("/train")
 @limiter.limit("2/hour")
-async def trigger_training(req: Request, model_type: str = "all"):
+async def trigger_training(request: Request, model_type: str = "all"):
     """
     Trigger model retraining.
 
