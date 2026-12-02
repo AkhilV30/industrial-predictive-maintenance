@@ -33,7 +33,7 @@ def apply_style() -> None:
             "axes.labelcolor": TEXT,
             "axes.titlecolor": TEXT,
             "axes.titlesize": 11,
-            "axes.titleweight": "semibold",
+            "axes.titleweight": "bold",
             "axes.titlelocation": "left",
             "axes.grid": True,
             "axes.spines.top": False,
