@@ -1,0 +1,32 @@
+{
+  "bundle_version": 1,
+  "revision": 0,
+  "subset": "FD001",
+  "model": "transformer",
+  "window": 30,
+  "rul_cap": 125,
+  "features": [
+    "s_2",
+    "s_3",
+    "s_4",
+    "s_7",
+    "s_8",
+    "s_9",
+    "s_11",
+    "s_12",
+    "s_13",
+    "s_14",
+    "s_15",
+    "s_17",
+    "s_20",
+    "s_21"
+  ],
+  "policy": {
+    "statistic": "conformal_lower",
+    "alpha": 0.1,
+    "replace_threshold": 0.0,
+    "lead_time": 10,
+    "failure_cost_ratio": 10.0
+  },
+  "n_members": 5
+}

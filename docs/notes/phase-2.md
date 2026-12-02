@@ -79,7 +79,11 @@ of two random halves of FD001 ranged from about 0.35 to 0.7 across splits, so
 no fixed AUC cutoff is safe with fleets of a few dozen engines; hence the
 permutation test.
 
-A notable failure mode surfaced here: under the FD002 shift the ensemble's
-outputs saturate at the cap, so the members agree and the ensemble standard
-deviation collapses. Ensemble disagreement is not a reliable shift detector on
-its own, which is why the input-space detectors exist.
+What the shift study found (see `results/tables/shift.md`): on FD003 the FD001
+model's RMSE nearly doubles and 90% coverage slips below target, and both
+detectors flag it. On FD002, where every sensor reading sits in operating
+regimes the model never saw, RMSE triples, yet coverage reads 100%: the
+ensemble members disagree wildly, so the ensemble-normalized intervals become
+very wide. That is the normalized score doing its job (wide where the model is
+unsure), but intervals that wide carry no information for planning, which is
+why drift detection, not interval width, is what should trigger retraining.

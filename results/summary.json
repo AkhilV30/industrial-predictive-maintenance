@@ -1,0 +1,821 @@
+{
+  "config": {
+    "window": 30,
+    "rul_cap": 125,
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "uq_model": "transformer"
+  },
+  "benchmark": {
+    "best_by_subset": {
+      "FD001": {
+        "model": "lightgbm",
+        "rmse": 12.01,
+        "rmse_std": 0.13,
+        "phm08": 218.0
+      },
+      "FD002": {
+        "model": "lightgbm",
+        "rmse": 13.7,
+        "rmse_std": 0.11,
+        "phm08": 812.8
+      },
+      "FD003": {
+        "model": "lightgbm",
+        "rmse": 12.74,
+        "rmse_std": 0.2,
+        "phm08": 290.4
+      },
+      "FD004": {
+        "model": "attn_lstm",
+        "rmse": 14.77,
+        "rmse_std": 0.41,
+        "phm08": 1058.8
+      }
+    }
+  },
+  "ablations": {
+    "window50_FD001": -0.56,
+    "window50_FD002": -0.98,
+    "window50_FD003": -0.93,
+    "window50_FD004": -0.49,
+    "no_condition_norm_FD002": -0.66,
+    "no_condition_norm_FD004": -2.16
+  },
+  "uncertainty": {
+    "FD001_ensemble_gauss": {
+      "coverage": 0.42,
+      "width": 12.997,
+      "interval_score": 126.118
+    },
+    "FD001_mc_dropout_gauss": {
+      "coverage": 0.62,
+      "width": 21.916,
+      "interval_score": 84.47
+    },
+    "FD001_conformal_abs": {
+      "coverage": 0.92,
+      "width": 48.505,
+      "interval_score": 66.168
+    },
+    "FD001_conformal_norm": {
+      "coverage": 0.89,
+      "width": 51.485,
+      "interval_score": 77.082
+    },
+    "FD001_ensemble_rmse": 14.49,
+    "FD002_ensemble_gauss": {
+      "coverage": 0.436,
+      "width": 12.663,
+      "interval_score": 120.99
+    },
+    "FD002_mc_dropout_gauss": {
+      "coverage": 0.506,
+      "width": 20.192,
+      "interval_score": 94.705
+    },
+    "FD002_conformal_abs": {
+      "coverage": 0.95,
+      "width": 56.116,
+      "interval_score": 64.355
+    },
+    "FD002_conformal_norm": {
+      "coverage": 0.919,
+      "width": 54.801,
+      "interval_score": 70.051
+    },
+    "FD002_ensemble_rmse": 14.4,
+    "FD003_ensemble_gauss": {
+      "coverage": 0.43,
+      "width": 13.983,
+      "interval_score": 126.202
+    },
+    "FD003_mc_dropout_gauss": {
+      "coverage": 0.58,
+      "width": 21.721,
+      "interval_score": 92.73
+    },
+    "FD003_conformal_abs": {
+      "coverage": 0.89,
+      "width": 46.053,
+      "interval_score": 63.46
+    },
+    "FD003_conformal_norm": {
+      "coverage": 0.83,
+      "width": 44.369,
+      "interval_score": 71.117
+    },
+    "FD003_ensemble_rmse": 14.83,
+    "FD004_ensemble_gauss": {
+      "coverage": 0.589,
+      "width": 15.898,
+      "interval_score": 102.351
+    },
+    "FD004_mc_dropout_gauss": {
+      "coverage": 0.569,
+      "width": 18.728,
+      "interval_score": 103.683
+    },
+    "FD004_conformal_abs": {
+      "coverage": 0.919,
+      "width": 53.902,
+      "interval_score": 69.34
+    },
+    "FD004_conformal_norm": {
+      "coverage": 0.923,
+      "width": 54.509,
+      "interval_score": 73.929
+    },
+    "FD004_ensemble_rmse": 14.55
+  },
+  "policies": {
+    "FD001": {
+      "ratio_2": {
+        "age": {
+          "relative_cost": 1.55,
+          "failure_rate": 0.12,
+          "wasted_life": 54.92
+        },
+        "point": {
+          "relative_cost": 1.065,
+          "failure_rate": 0.04,
+          "wasted_life": 5.6
+        },
+        "ens_lower": {
+          "relative_cost": 1.025,
+          "failure_rate": 0.0,
+          "wasted_life": 5.72
+        },
+        "conformal_lower": {
+          "relative_cost": 1.132,
+          "failure_rate": 0.0,
+          "wasted_life": 23.72
+        },
+        "run_to_failure": {
+          "relative_cost": 1.99,
+          "failure_rate": 1.0,
+          "wasted_life": 0.0
+        },
+        "oracle": {
+          "relative_cost": 1.0,
+          "failure_rate": 0.0,
+          "wasted_life": 1.0
+        }
+      },
+      "ratio_5": {
+        "age": {
+          "relative_cost": 1.724,
+          "failure_rate": 0.04,
+          "wasted_life": 64.6
+        },
+        "point": {
+          "relative_cost": 1.188,
+          "failure_rate": 0.04,
+          "wasted_life": 5.6
+        },
+        "ens_lower": {
+          "relative_cost": 1.025,
+          "failure_rate": 0.0,
+          "wasted_life": 5.72
+        },
+        "conformal_lower": {
+          "relative_cost": 1.132,
+          "failure_rate": 0.0,
+          "wasted_life": 23.72
+        },
+        "run_to_failure": {
+          "relative_cost": 4.974,
+          "failure_rate": 1.0,
+          "wasted_life": 0.0
+        },
+        "oracle": {
+          "relative_cost": 1.0,
+          "failure_rate": 0.0,
+          "wasted_life": 1.0
+        }
+      },
+      "ratio_10": {
+        "age": {
+          "relative_cost": 2.021,
+          "failure_rate": 0.04,
+          "wasted_life": 64.6
+        },
+        "point": {
+          "relative_cost": 1.393,
+          "failure_rate": 0.04,
+          "wasted_life": 5.6
+        },
+        "ens_lower": {
+          "relative_cost": 1.025,
+          "failure_rate": 0.0,
+          "wasted_life": 5.72
+        },
+        "conformal_lower": {
+          "relative_cost": 1.132,
+          "failure_rate": 0.0,
+          "wasted_life": 23.72
+        },
+        "run_to_failure": {
+          "relative_cost": 9.949,
+          "failure_rate": 1.0,
+          "wasted_life": 0.0
+        },
+        "oracle": {
+          "relative_cost": 1.0,
+          "failure_rate": 0.0,
+          "wasted_life": 1.0
+        }
+      },
+      "ratio_20": {
+        "age": {
+          "relative_cost": 2.615,
+          "failure_rate": 0.04,
+          "wasted_life": 64.6
+        },
+        "point": {
+          "relative_cost": 1.803,
+          "failure_rate": 0.04,
+          "wasted_life": 5.6
+        },
+        "ens_lower": {
+          "relative_cost": 1.025,
+          "failure_rate": 0.0,
+          "wasted_life": 5.72
+        },
+        "conformal_lower": {
+          "relative_cost": 1.132,
+          "failure_rate": 0.0,
+          "wasted_life": 23.72
+        },
+        "run_to_failure": {
+          "relative_cost": 19.898,
+          "failure_rate": 1.0,
+          "wasted_life": 0.0
+        },
+        "oracle": {
+          "relative_cost": 1.0,
+          "failure_rate": 0.0,
+          "wasted_life": 1.0
+        }
+      },
+      "ratio_50": {
+        "age": {
+          "relative_cost": 4.398,
+          "failure_rate": 0.04,
+          "wasted_life": 64.6
+        },
+        "point": {
+          "relative_cost": 3.032,
+          "failure_rate": 0.04,
+          "wasted_life": 5.6
+        },
+        "ens_lower": {
+          "relative_cost": 1.025,
+          "failure_rate": 0.0,
+          "wasted_life": 5.72
+        },
+        "conformal_lower": {
+          "relative_cost": 1.132,
+          "failure_rate": 0.0,
+          "wasted_life": 23.72
+        },
+        "run_to_failure": {
+          "relative_cost": 49.744,
+          "failure_rate": 1.0,
+          "wasted_life": 0.0
+        },
+        "oracle": {
+          "relative_cost": 1.0,
+          "failure_rate": 0.0,
+          "wasted_life": 1.0
+        }
+      }
+    },
+    "FD002": {
+      "ratio_2": {
+        "age": {
+          "relative_cost": 1.487,
+          "failure_rate": 0.123,
+          "wasted_life": 49.646
+        },
+        "point": {
+          "relative_cost": 1.059,
+          "failure_rate": 0.015,
+          "wasted_life": 9.246
+        },
+        "ens_lower": {
+          "relative_cost": 1.062,
+          "failure_rate": 0.015,
+          "wasted_life": 9.769
+        },
+        "conformal_lower": {
+          "relative_cost": 1.114,
+          "failure_rate": 0.0,
+          "wasted_life": 21.323
+        },
+        "run_to_failure": {
+          "relative_cost": 1.99,
+          "failure_rate": 1.0,
+          "wasted_life": 0.0
+        },
+        "oracle": {
+          "relative_cost": 1.0,
+          "failure_rate": 0.0,
+          "wasted_life": 1.0
+        }
+      },
+      "ratio_5": {
+        "age": {
+          "relative_cost": 1.565,
+          "failure_rate": 0.015,
+          "wasted_life": 65.0
+        },
+        "point": {
+          "relative_cost": 1.107,
+          "failure_rate": 0.015,
+          "wasted_life": 9.246
+        },
+        "ens_lower": {
+          "relative_cost": 1.11,
+          "failure_rate": 0.015,
+          "wasted_life": 9.769
+        },
+        "conformal_lower": {
+          "relative_cost": 1.114,
+          "failure_rate": 0.0,
+          "wasted_life": 21.323
+        },
+        "run_to_failure": {
+          "relative_cost": 4.975,
+          "failure_rate": 1.0,
+          "wasted_life": 0.0
+        },
+        "oracle": {
+          "relative_cost": 1.0,
+          "failure_rate": 0.0,
+          "wasted_life": 1.0
+        }
+      },
+      "ratio_10": {
+        "age": {
+          "relative_cost": 1.678,
+          "failure_rate": 0.015,
+          "wasted_life": 65.0
+        },
+        "point": {
+          "relative_cost": 1.188,
+          "failure_rate": 0.015,
+          "wasted_life": 9.246
+        },
+        "ens_lower": {
+          "relative_cost": 1.191,
+          "failure_rate": 0.015,
+          "wasted_life": 9.769
+        },
+        "conformal_lower": {
+          "relative_cost": 1.114,
+          "failure_rate": 0.0,
+          "wasted_life": 21.323
+        },
+        "run_to_failure": {
+          "relative_cost": 9.95,
+          "failure_rate": 1.0,
+          "wasted_life": 0.0
+        },
+        "oracle": {
+          "relative_cost": 1.0,
+          "failure_rate": 0.0,
+          "wasted_life": 1.0
+        }
+      },
+      "ratio_20": {
+        "age": {
+          "relative_cost": 1.905,
+          "failure_rate": 0.015,
+          "wasted_life": 65.0
+        },
+        "point": {
+          "relative_cost": 1.348,
+          "failure_rate": 0.015,
+          "wasted_life": 9.246
+        },
+        "ens_lower": {
+          "relative_cost": 1.352,
+          "failure_rate": 0.015,
+          "wasted_life": 9.769
+        },
+        "conformal_lower": {
+          "relative_cost": 1.114,
+          "failure_rate": 0.0,
+          "wasted_life": 21.323
+        },
+        "run_to_failure": {
+          "relative_cost": 19.9,
+          "failure_rate": 1.0,
+          "wasted_life": 0.0
+        },
+        "oracle": {
+          "relative_cost": 1.0,
+          "failure_rate": 0.0,
+          "wasted_life": 1.0
+        }
+      },
+      "ratio_50": {
+        "age": {
+          "relative_cost": 2.585,
+          "failure_rate": 0.015,
+          "wasted_life": 65.0
+        },
+        "point": {
+          "relative_cost": 1.83,
+          "failure_rate": 0.015,
+          "wasted_life": 9.246
+        },
+        "ens_lower": {
+          "relative_cost": 1.835,
+          "failure_rate": 0.015,
+          "wasted_life": 9.769
+        },
+        "conformal_lower": {
+          "relative_cost": 1.114,
+          "failure_rate": 0.0,
+          "wasted_life": 21.323
+        },
+        "run_to_failure": {
+          "relative_cost": 49.75,
+          "failure_rate": 1.0,
+          "wasted_life": 0.0
+        },
+        "oracle": {
+          "relative_cost": 1.0,
+          "failure_rate": 0.0,
+          "wasted_life": 1.0
+        }
+      }
+    },
+    "FD003": {
+      "ratio_2": {
+        "age": {
+          "relative_cost": 1.654,
+          "failure_rate": 0.12,
+          "wasted_life": 82.04
+        },
+        "point": {
+          "relative_cost": 1.084,
+          "failure_rate": 0.04,
+          "wasted_life": 11.12
+        },
+        "ens_lower": {
+          "relative_cost": 1.112,
+          "failure_rate": 0.08,
+          "wasted_life": 8.2
+        },
+        "conformal_lower": {
+          "relative_cost": 1.16,
+          "failure_rate": 0.12,
+          "wasted_life": 9.64
+        },
+        "run_to_failure": {
+          "relative_cost": 1.992,
+          "failure_rate": 1.0,
+          "wasted_life": 0.0
+        },
+        "oracle": {
+          "relative_cost": 1.0,
+          "failure_rate": 0.0,
+          "wasted_life": 1.0
+        }
+      },
+      "ratio_5": {
+        "age": {
+          "relative_cost": 1.884,
+          "failure_rate": 0.04,
+          "wasted_life": 97.48
+        },
+        "point": {
+          "relative_cost": 1.209,
+          "failure_rate": 0.04,
+          "wasted_life": 11.12
+        },
+        "ens_lower": {
+          "relative_cost": 1.359,
+          "failure_rate": 0.08,
+          "wasted_life": 8.2
+        },
+        "conformal_lower": {
+          "relative_cost": 1.533,
+          "failure_rate": 0.12,
+          "wasted_life": 9.64
+        },
+        "run_to_failure": {
+          "relative_cost": 4.98,
+          "failure_rate": 1.0,
+          "wasted_life": 0.0
+        },
+        "oracle": {
+          "relative_cost": 1.0,
+          "failure_rate": 0.0,
+          "wasted_life": 1.0
+        }
+      },
+      "ratio_10": {
+        "age": {
+          "relative_cost": 2.208,
+          "failure_rate": 0.04,
+          "wasted_life": 97.48
+        },
+        "point": {
+          "relative_cost": 1.417,
+          "failure_rate": 0.04,
+          "wasted_life": 11.12
+        },
+        "ens_lower": {
+          "relative_cost": 1.771,
+          "failure_rate": 0.08,
+          "wasted_life": 8.2
+        },
+        "conformal_lower": {
+          "relative_cost": 2.154,
+          "failure_rate": 0.12,
+          "wasted_life": 9.64
+        },
+        "run_to_failure": {
+          "relative_cost": 9.96,
+          "failure_rate": 1.0,
+          "wasted_life": 0.0
+        },
+        "oracle": {
+          "relative_cost": 1.0,
+          "failure_rate": 0.0,
+          "wasted_life": 1.0
+        }
+      },
+      "ratio_20": {
+        "age": {
+          "relative_cost": 2.858,
+          "failure_rate": 0.04,
+          "wasted_life": 97.48
+        },
+        "point": {
+          "relative_cost": 1.834,
+          "failure_rate": 0.04,
+          "wasted_life": 11.12
+        },
+        "ens_lower": {
+          "relative_cost": 2.594,
+          "failure_rate": 0.08,
+          "wasted_life": 8.2
+        },
+        "conformal_lower": {
+          "relative_cost": 3.397,
+          "failure_rate": 0.12,
+          "wasted_life": 9.64
+        },
+        "run_to_failure": {
+          "relative_cost": 19.921,
+          "failure_rate": 1.0,
+          "wasted_life": 0.0
+        },
+        "oracle": {
+          "relative_cost": 1.0,
+          "failure_rate": 0.0,
+          "wasted_life": 1.0
+        }
+      },
+      "ratio_50": {
+        "age": {
+          "relative_cost": 4.806,
+          "failure_rate": 0.04,
+          "wasted_life": 97.48
+        },
+        "point": {
+          "relative_cost": 3.084,
+          "failure_rate": 0.04,
+          "wasted_life": 11.12
+        },
+        "ens_lower": {
+          "relative_cost": 5.065,
+          "failure_rate": 0.08,
+          "wasted_life": 8.2
+        },
+        "conformal_lower": {
+          "relative_cost": 7.125,
+          "failure_rate": 0.12,
+          "wasted_life": 9.64
+        },
+        "run_to_failure": {
+          "relative_cost": 49.802,
+          "failure_rate": 1.0,
+          "wasted_life": 0.0
+        },
+        "oracle": {
+          "relative_cost": 1.0,
+          "failure_rate": 0.0,
+          "wasted_life": 1.0
+        }
+      }
+    },
+    "FD004": {
+      "ratio_2": {
+        "age": {
+          "relative_cost": 1.784,
+          "failure_rate": 0.403,
+          "wasted_life": 49.758
+        },
+        "point": {
+          "relative_cost": 1.091,
+          "failure_rate": 0.032,
+          "wasted_life": 13.242
+        },
+        "ens_lower": {
+          "relative_cost": 1.089,
+          "failure_rate": 0.016,
+          "wasted_life": 16.258
+        },
+        "conformal_lower": {
+          "relative_cost": 1.221,
+          "failure_rate": 0.0,
+          "wasted_life": 42.452
+        },
+        "run_to_failure": {
+          "relative_cost": 1.991,
+          "failure_rate": 1.0,
+          "wasted_life": 0.0
+        },
+        "oracle": {
+          "relative_cost": 1.0,
+          "failure_rate": 0.0,
+          "wasted_life": 1.0
+        }
+      },
+      "ratio_5": {
+        "age": {
+          "relative_cost": 1.691,
+          "failure_rate": 0.032,
+          "wasted_life": 77.0
+        },
+        "point": {
+          "relative_cost": 1.193,
+          "failure_rate": 0.032,
+          "wasted_life": 13.242
+        },
+        "ens_lower": {
+          "relative_cost": 1.141,
+          "failure_rate": 0.016,
+          "wasted_life": 16.258
+        },
+        "conformal_lower": {
+          "relative_cost": 1.221,
+          "failure_rate": 0.0,
+          "wasted_life": 42.452
+        },
+        "run_to_failure": {
+          "relative_cost": 4.978,
+          "failure_rate": 1.0,
+          "wasted_life": 0.0
+        },
+        "oracle": {
+          "relative_cost": 1.0,
+          "failure_rate": 0.0,
+          "wasted_life": 1.0
+        }
+      },
+      "ratio_10": {
+        "age": {
+          "relative_cost": 1.933,
+          "failure_rate": 0.032,
+          "wasted_life": 77.0
+        },
+        "point": {
+          "relative_cost": 1.363,
+          "failure_rate": 0.032,
+          "wasted_life": 13.242
+        },
+        "ens_lower": {
+          "relative_cost": 1.227,
+          "failure_rate": 0.016,
+          "wasted_life": 16.258
+        },
+        "conformal_lower": {
+          "relative_cost": 1.221,
+          "failure_rate": 0.0,
+          "wasted_life": 42.452
+        },
+        "run_to_failure": {
+          "relative_cost": 9.956,
+          "failure_rate": 1.0,
+          "wasted_life": 0.0
+        },
+        "oracle": {
+          "relative_cost": 1.0,
+          "failure_rate": 0.0,
+          "wasted_life": 1.0
+        }
+      },
+      "ratio_20": {
+        "age": {
+          "relative_cost": 2.416,
+          "failure_rate": 0.032,
+          "wasted_life": 77.0
+        },
+        "point": {
+          "relative_cost": 1.704,
+          "failure_rate": 0.032,
+          "wasted_life": 13.242
+        },
+        "ens_lower": {
+          "relative_cost": 1.4,
+          "failure_rate": 0.016,
+          "wasted_life": 16.258
+        },
+        "conformal_lower": {
+          "relative_cost": 1.221,
+          "failure_rate": 0.0,
+          "wasted_life": 42.452
+        },
+        "run_to_failure": {
+          "relative_cost": 19.913,
+          "failure_rate": 1.0,
+          "wasted_life": 0.0
+        },
+        "oracle": {
+          "relative_cost": 1.0,
+          "failure_rate": 0.0,
+          "wasted_life": 1.0
+        }
+      },
+      "ratio_50": {
+        "age": {
+          "relative_cost": 3.866,
+          "failure_rate": 0.032,
+          "wasted_life": 77.0
+        },
+        "point": {
+          "relative_cost": 2.727,
+          "failure_rate": 0.032,
+          "wasted_life": 13.242
+        },
+        "ens_lower": {
+          "relative_cost": 1.918,
+          "failure_rate": 0.016,
+          "wasted_life": 16.258
+        },
+        "conformal_lower": {
+          "relative_cost": 1.221,
+          "failure_rate": 0.0,
+          "wasted_life": 42.452
+        },
+        "run_to_failure": {
+          "relative_cost": 49.782,
+          "failure_rate": 1.0,
+          "wasted_life": 0.0
+        },
+        "oracle": {
+          "relative_cost": 1.0,
+          "failure_rate": 0.0,
+          "wasted_life": 1.0
+        }
+      }
+    }
+  },
+  "shift": {
+    "FD001": {
+      "rmse": 14.49,
+      "rmse_in_domain": 14.49,
+      "coverage90": 0.89,
+      "mean_sigma": 3.96,
+      "ks_max_statistic": 0.24615384615384617,
+      "n_drifted_sensors": 0,
+      "domain_auc": 0.5284923076923077,
+      "domain_pvalue": 0.37,
+      "drift_detected": false
+    },
+    "FD003": {
+      "rmse": 26.35,
+      "rmse_in_domain": 14.83,
+      "coverage90": 0.86,
+      "mean_sigma": 11.31,
+      "ks_max_statistic": 0.3523076923076923,
+      "n_drifted_sensors": 3,
+      "domain_auc": 0.6842923076923076,
+      "domain_pvalue": 0.01,
+      "drift_detected": true
+    },
+    "FD002": {
+      "rmse": 45.2,
+      "rmse_in_domain": 14.4,
+      "coverage90": 1.0,
+      "mean_sigma": 44.54,
+      "ks_max_statistic": 1.0,
+      "n_drifted_sensors": 14,
+      "domain_auc": 1.0,
+      "domain_pvalue": 0.01,
+      "drift_detected": true
+    }
+  }
+}

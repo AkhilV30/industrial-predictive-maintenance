@@ -39,8 +39,8 @@ sit behind one `FittedModel` interface with `predict`, `save` and `load`.
   a smaller head and more patience (`train_overrides` in
   `configs/default.yaml`).
 - **Strong classical baselines are part of the benchmark, not an afterthought.**
-  LightGBM on simple window statistics is competitive with, and on FD001 better
-  than, the deep models in this setup. That is reported as found. It is a
+  LightGBM on simple window statistics has the lowest RMSE on FD001, FD002 and
+  FD003 and ties the attention-LSTM on FD004. That is reported as found. It is a
   useful result on its own: on a small, low-dimensional dataset the inductive
   bias of a sequence model buys less than its reputation suggests, and the deep
   models earn their place in Phase 2 through cheap ensembling and MC dropout.
@@ -48,9 +48,14 @@ sit behind one `FittedModel` interface with `predict`, `save` and `load`.
   differ in cap, window, validation scheme and whether they tune on the test
   set; the table cites Babu 2016, Zheng 2017 and Li 2018 next to ours with that
   caveat.
-- **Ablations** isolate two design choices on the uncertainty-study model:
-  window length (30 vs 50) on every subset, and condition-aware normalization
-  on the multi-regime subsets FD002/FD004.
+- **Ablations** isolate two design choices on the uncertainty-study model
+  (Transformer): window length (30 vs 50) on every subset, and condition-aware
+  normalization on the multi-regime subsets FD002/FD004. Both help on every
+  subset tested. The 30-cycle window stays the default because it is the
+  common choice in the literature and the shortest FD001 test engine has 31
+  cycles; with 50 cycles, short test histories are padded, and the gain shows
+  that padding costs less than the extra context is worth. Per-regime
+  normalization matters most on FD004 (about 2 cycles of RMSE).
 
 ## Engineering
 

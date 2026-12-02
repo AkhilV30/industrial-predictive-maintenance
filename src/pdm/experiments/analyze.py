@@ -239,7 +239,8 @@ def write_ablations(paths: Paths, cfg: ExperimentConfig, agg: pd.DataFrame) -> d
                         "Change (cycles)": round(b.rmse_mean.iloc[0] - a.rmse_mean.iloc[0], 2),
                     }
                 )
-    model = cfg.uq_model if cfg.uq_model == "cnn" else "cnn"
+    # The window and normalization ablations are run on the uncertainty-study model.
+    model = cfg.uq_model
     base = agg[agg.model == model].set_index("subset") if not agg.empty else pd.DataFrame()
     ablations = (
         ("window50", "Window 50 instead of 30", True),
@@ -604,6 +605,7 @@ def write_shift(paths: Paths, cfg: ExperimentConfig, data_dir: str | None) -> di
                 "Mean ensemble std": round(float(sd.mean()), 2),
                 "Drifted sensors (KS)": drift.n_drifted_sensors,
                 "Domain AUC": round(drift.domain_auc, 2),
+                "AUC p-value": round(drift.domain_pvalue, 2),
                 "Drift flagged": "yes" if drift.drift_detected else "no",
             }
         )
@@ -622,8 +624,9 @@ def write_shift(paths: Paths, cfg: ExperimentConfig, data_dir: str | None) -> di
         "sets with FD001 preprocessing. Drift detectors compare FD001 fit engines with "
         "complete run-to-failure engines of the target (FD001: its held-out engines, "
         "the no-shift control): KS test on each engine's first 30 cycles (Bonferroni, "
-        "effect > 0.1) and the AUC of a cross-validated classifier separating the two "
-        "fleets' windows (flag above 0.75).",
+        "effect > 0.1, on per-engine means) and the engine-grouped cross-validated AUC "
+        "of a classifier separating the two fleets' windows, with an engine-level "
+        "permutation p-value (99 permutations; flag at p <= 0.01).",
     )
     return out
 
