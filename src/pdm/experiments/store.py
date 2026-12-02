@@ -96,12 +96,18 @@ def write_table(df: pd.DataFrame, path: Path, note: str = "") -> None:
     path.with_suffix(".tex").write_text(latex_table(df))
 
 
+# Applied character by character, so a replacement is never escaped again.
 _LATEX_ESCAPES = {
     "\\": r"\textbackslash{}",
     "&": r"\&",
     "%": r"\%",
+    "$": r"\$",
     "#": r"\#",
     "_": r"\_",
+    "{": r"\{",
+    "}": r"\}",
+    "~": r"\textasciitilde{}",
+    "^": r"\textasciicircum{}",
     "±": r"$\pm$",
     "≥": r"$\geq$",
     "→": r"$\to$",
@@ -113,9 +119,7 @@ def _latex_cell(value: object) -> str:
     if value is None or (isinstance(value, float) and np.isnan(value)):
         return "--"
     text = f"{value:.2f}" if isinstance(value, float) else str(value)
-    for raw, escaped in _LATEX_ESCAPES.items():
-        text = text.replace(raw, escaped)
-    return text
+    return "".join(_LATEX_ESCAPES.get(ch, ch) for ch in text)
 
 
 def latex_table(df: pd.DataFrame) -> str:
