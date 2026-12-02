@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "upgrade/**"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  research-core:
+    name: Lint, types and tests (research core)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install CPU PyTorch, then the locked environment
+        run: |
+          pip install --upgrade pip
+          pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-lock.txt
+          pip install -e . --no-deps
+      - name: Ruff
+        run: |
+          ruff check src tests/research scripts
+          ruff format --check src tests/research scripts
+      - name: Mypy
+        run: mypy
+      - name: Tests (synthetic data, includes a full train-analyze-serve loop)
+        run: pytest tests/research
+
+  streaming-stack:
+    name: Unit tests (streaming services)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install service dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r predictive-maintenance/requirements-services.txt
+      - name: Unit tests
+        working-directory: predictive-maintenance
+        run: pytest tests/unit -m "not integration"
