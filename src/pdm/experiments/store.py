@@ -105,13 +105,14 @@ _LATEX_ESCAPES = {
     "±": r"$\pm$",
     "≥": r"$\geq$",
     "→": r"$\to$",
+    "–": "--",
 }
 
 
 def _latex_cell(value: object) -> str:
     if value is None or (isinstance(value, float) and np.isnan(value)):
         return "--"
-    text = f"{value:.3f}" if isinstance(value, float) else str(value)
+    text = f"{value:.2f}" if isinstance(value, float) else str(value)
     for raw, escaped in _LATEX_ESCAPES.items():
         text = text.replace(raw, escaped)
     return text

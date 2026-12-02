@@ -1,394 +1,212 @@
-# Predictive Maintenance System
+# Calibrated remaining-useful-life prediction and maintenance decisions for turbofan engines
 
-## 🎯 Project Overview
+[![CI](https://github.com/AkhilV30/industrial-predictive-maintenance/actions/workflows/ci.yml/badge.svg)](https://github.com/AkhilV30/industrial-predictive-maintenance/actions/workflows/ci.yml)
 
-A production-ready predictive maintenance system for manufacturing equipment that predicts failures before they occur, reducing downtime costs by 35-45% and maintenance costs by 25-30%.
+A predictive-maintenance system built on NASA C-MAPSS, from benchmarked models to a
+streaming service. It predicts how many cycles an engine has left, attaches a
+**calibrated** interval to that prediction, turns it into a **cost-aware
+replace / keep-running decision**, notices when incoming engines **no longer look
+like the training fleet**, and **retrains behind a champion/challenger gate**.
 
-## 🏗️ System Architecture
+Every number below is produced by `make reproduce` from the code in this
+repository; nothing is copied from elsewhere except the literature rows marked as such.
+
+## Results at a glance
+
+**1. Benchmark (official C-MAPSS test protocol, 5 seeds).** Test RMSE in cycles, mean ± std.
+
+| Model | FD001 | FD002 | FD003 | FD004 |
+|---|---|---|---|---|
+| Ridge (window stats) | 14.64 | 16.59 | 15.80 | 18.92 |
+| **LightGBM (window stats)** | **12.01 ± 0.13** | **13.70 ± 0.11** | **12.74 ± 0.20** | 14.79 ± 0.11 |
+| LSTM | 14.06 ± 0.36 | 15.11 ± 0.63 | 13.28 ± 0.55 | 15.11 ± 0.28 |
+| LSTM + attention | 14.42 ± 0.74 | 15.20 ± 0.72 | 13.22 ± 0.73 | **14.77 ± 0.41** |
+| 1D CNN | 15.22 ± 0.59 | 15.87 ± 0.23 | 14.40 ± 0.59 | 16.30 ± 0.64 |
+| Transformer | 14.30 ± 0.40 | 14.56 ± 0.18 | 14.51 ± 0.49 | 14.93 ± 0.32 |
+
+A gradient-boosted model on simple window statistics is the most accurate point
+predictor on three of four subsets. Deep models are kept because they make
+cheap, diverse ensembles for uncertainty (below). Hyper-parameters were chosen
+on validation engines of FD001 only, never on a test set. Full tables, PHM08
+scores, ablations and published numbers for context: [`results/tables`](results/tables).
+
+**2. Uncertainty you can trust.** Coverage of nominal 90% intervals on the official
+test sets (5-member Transformer ensemble):
+
+| Method | FD001 | FD002 | FD003 | FD004 |
+|---|---|---|---|---|
+| Deep ensemble, Gaussian | 42% | 44% | 43% | 59% |
+| MC dropout, Gaussian | 62% | 51% | 58% | 57% |
+| **Split conformal (absolute score)** | **92%** | **95%** | **89%** | **92%** |
+| Split conformal (ensemble-normalized) | 89% | 92% | 83% | 92% |
+
+The usual "uncertainty-aware deep learning" intervals cover less than two thirds
+of outcomes they claim to cover 90% of. Split conformal prediction, calibrated on
+held-out run-to-failure engines, restores coverage with a finite-sample guarantee.
+
+![Calibration curves](results/figures/calibration_curves.png)
+
+**3. Decisions, not just predictions.** Replacing on a calibrated lower bound
+instead of the point estimate, simulated on held-out run-to-failure engines
+(failure costs 10× a planned replacement, 10-cycle lead time, thresholds tuned and
+evaluated on disjoint engines). Cost per operating cycle relative to perfect
+foresight; lower is better.
+
+| Policy | FD001 | FD002 | FD003 | FD004 |
+|---|---|---|---|---|
+| Fixed-age replacement | 2.02× | 1.68× | 2.21× | 1.93× |
+| Point RUL estimate | 1.39× | 1.19× | **1.42×** | 1.36× |
+| Ensemble lower bound | **1.02×** | 1.19× | 1.77× | 1.23× |
+| Conformal lower bound | 1.13× | **1.11×** | 2.15× | **1.22×** |
+| Run to failure | 9.95× | 9.95× | 9.96× | 9.96× |
+
+Every RUL-based policy beats time-based maintenance, the best by up to half its
+cost. The conformal lower-bound policy is the most robust as failures get more
+expensive: its cost stays flat from 2× to 50× on FD001, FD002 and FD004, with no
+unplanned failures ([`policy_cost.png`](results/figures/policy_cost.png)), while the
+point-estimate policy's cost climbs. FD003 is the exception: with two fault modes and
+only 25 held-out engines, thresholds tuned on half of them do not transfer, and the
+point estimate does best. Small fleets make policy comparisons noisy; this is reported, not tuned away.
+
+**4. Knowing when the model is out of its depth.** An FD001 model applied to
+new fleets, with drift detectors that treat the *engine* (not the row) as the
+unit of evidence:
+
+| FD001 model on | Shift | RMSE | RMSE if trained on target | Drift flagged |
+|---|---|---|---|---|
+| FD001 held-out engines | none (control) | 14.49 | 14.49 | no (AUC 0.53, p = 0.37) |
+| FD003 | new fault mode | 26.35 | 14.83 | yes (3 sensors, p = 0.01) |
+| FD002 | new operating conditions | 45.20 | 14.40 | yes (14 sensors, p = 0.01) |
+
+**5. Closing the loop.** The drift check gates retraining. A challenger trained on
+reference plus new engines is promoted only if it beats the deployed model on new
+engines that neither has seen, while keeping at least 85% coverage:
+
+| Incoming fleet | Drift (AUC, p) | Retrained | RMSE champion → challenger | Cost vs oracle | Promoted |
+|---|---|---|---|---|---|
+| FD001 held-out engines | 0.55, p = 0.20 | no | – | – | – |
+| FD003 | 0.71, p = 0.01 | yes | 21.39 → 13.38 | 1.32× → 1.04× | yes |
+| FD002 | 1.00, p = 0.01 | yes | 44.66 → 16.66 | 5.02× → 1.09× | yes |
+
+The control fleet does not trigger retraining; both shifted fleets do, and
+retraining recovers in-domain accuracy and near-oracle maintenance cost
+([`results/tables/retrain.md`](results/tables/retrain.md)).
+
+## What is in the repository
 
 ```
-[Factory Floor]
-   ├─ IoT Sensors (vibration, temp, pressure, power)
-   └─ Edge Device (data aggregation, initial filtering)
-          ↓
-   [Kafka Topic: raw_sensor_data]
-          ↓
-   [Stream Processor - Apache Flink / Python Consumer]
-   ├─ Data validation
-   ├─ Feature engineering (rolling stats, FFT)
-   └─ Writes to → TimescaleDB (time-series) + S3 (raw backup)
-          ↓
-   [ML Pipeline]
-   ├─ Offline Training (daily/weekly): LSTM + Random Forest
-   ├─ Model Registry (MLflow)
-   └─ Batch feature computation
-          ↓
-   [Real-time Inference Service - FastAPI]
-   ├─ Loads latest model from MLflow
-   ├─ Consumes from Kafka: processed_features
-   └─ Predicts: RUL (Remaining Useful Life), Anomaly Score
-          ↓
-   [Alert System]
-   ├─ Threshold-based triggers (RUL < 48hrs)
-   └─ Sends → Email / Slack / SMS
-          ↓
-   [Dashboard - Streamlit/Grafana]
-   └─ Real-time monitoring, historical trends, equipment health
+src/pdm/              the research core (one installable package)
+  data/               C-MAPSS loading, per-regime normalization, windows, engine-level splits
+  models/             LSTM, attention-LSTM, 1D CNN, Transformer (PyTorch); ridge, LightGBM
+  training/           seeded training with early stopping, MC dropout
+  uncertainty/        split conformal prediction, ensembles, interval metrics
+  decision/           maintenance-policy simulation (renewal-reward cost)
+  shift/              drift detection (engine-level KS, grouped domain classifier + permutation test)
+  serving/            portable model bundle, FastAPI /v2/rul, per-engine streaming monitor
+  retrain.py          drift -> retrain -> champion/challenger gate -> promote
+  experiments/        benchmark/uq runners, analysis, tables and figures
+configs/              experiment configuration (every number above comes from default.yaml)
+models/               exported serving bundles, one per subset
+results/              tables (md/csv/tex), figures, summary.json
+predictive-maintenance/  the streaming system: Kafka, TimescaleDB, alerting, dashboard, scheduler
+demo/                 Streamlit engine explorer
+reports/              technical report (LaTeX)
+docs/notes/           design notes: what each part does and why
 ```
 
-## 🛠️ Tech Stack
+## Quick start
 
-| Component             | Technology                    | Justification                                                                |
-| --------------------- | ----------------------------- | ---------------------------------------------------------------------------- |
-| **Message Queue**     | Apache Kafka                  | Industry standard for IoT streaming; 100k+ events/sec; fault-tolerant        |
-| **Stream Processing** | Python (kafka-python)         | Simpler than Flink for demo; production-ready; easier ML integration         |
-| **Time-series DB**    | TimescaleDB                   | SQL + time-series optimizations; better than InfluxDB for relational context |
-| **Object Storage**    | MinIO (local S3)              | Production S3 patterns without AWS costs                                     |
-| **ML Framework**      | PyTorch (LSTM) + scikit-learn | LSTM for sequences; RF for baseline; interview-friendly                      |
-| **Model Registry**    | MLflow                        | Tracks experiments, versions models, serves via REST API                     |
-| **Inference API**     | FastAPI                       | Fast, async, auto-generated docs; production standard                        |
-| **Monitoring**        | Grafana + Streamlit           | Grafana = ops teams; Streamlit = custom dashboards                           |
-| **Orchestration**     | Airflow                       | Schedules retraining, feature backfills                                      |
-| **Containerization**  | Docker + Docker Compose       | Local dev; mention K8s for scale in README                                   |
-
-## 📦 Modules
-
-### Phase 1: Data Foundation ✅
-
-- **Module 1: Data Generator** (`data_generator/`) - ✅ COMPLETED
-
-  - Simulates sensor data with realistic degradation patterns
-  - Publishes to Kafka `raw_sensor_data` topic
-  - Supports turbofan engines, pumps, compressors
-  - Injects failures: linear, exponential, step, oscillating patterns
-
-- **Module 2: Kafka Infrastructure** (`infra/kafka/`) - ✅ COMPLETED
-
-  - Docker Compose with Kafka, Zookeeper, TimescaleDB, MinIO, Redis
-  - 7 Kafka topics with retention/compression policies
-  - Consumer group configurations
-  - Health check and management scripts
-  - TimescaleDB schema with hypertables and continuous aggregates
-
-- **Module 3: Stream Processor** (`stream_processor/`) - ✅ COMPLETED
-  - Real-time Kafka consumer with batch processing
-  - Feature engineering pipeline (time-domain, frequency-domain)
-  - TimescaleDB writer with connection pooling
-  - Configurable buffer sizes and write intervals
-
-### Phase 2: ML Pipeline ✅
-
-- **Module 4: Feature Store** (`feature_store/`) - ✅ COMPLETED
-
-  - Time-series features (rolling statistics, lag features)
-  - Frequency-domain features (FFT, spectral analysis)
-  - Label generation for RUL prediction
-  - Feature versioning and metadata tracking
-
-- **Module 5: Training Pipeline** (`ml_pipeline/train/`) - ✅ COMPLETED
-
-  - LSTM model for sequence prediction
-  - Random Forest baseline model
-  - Hyperparameter tuning with Optuna
-  - Cross-validation framework
-  - MLflow experiment tracking
-
-- **Module 6: Model Evaluation** (`ml_pipeline/evaluate/`) - ✅ COMPLETED
-  - Comprehensive metrics (MAE, RMSE, R2, MAPE)
-  - Model card generation
-  - Evaluation visualizations (8 types)
-  - Backtesting framework
-
-### Phase 3: Inference & Monitoring ✅
-
-- **Module 7: Inference API** (`inference_service/`) - ✅ COMPLETED
-
-  - FastAPI service with async endpoints
-  - Model manager with versioning
-  - Real-time predictions (<50ms latency)
-  - Batch prediction support
-  - Health monitoring endpoints
-
-- **Module 8: Alert Engine** (`alerting/`) - ✅ COMPLETED
-
-  - Rule-based alerting system (11+ built-in rules)
-  - Multi-channel notifications (email, Slack, webhook, database)
-  - Alert suppression and aggregation
-  - Configurable thresholds and priorities
-
-- **Module 9: Dashboard** (`dashboard/`) - ✅ COMPLETED
-  - Streamlit interactive dashboard
-  - Grafana monitoring dashboards
-  - Real-time equipment health visualization
-  - Historical trend analysis
-  - Alert management UI
-
-### Phase 4: MLOps & Automation ✅
-
-- **Module 10: Retraining Pipeline** (`ml_pipeline/retrain/`) - ✅ COMPLETED
-  - Automated drift detection (data & concept drift)
-  - Model comparison framework
-  - Safe deployment with rollback
-  - Scheduled retraining workflow
-
-## 🚀 Quick Start
-
-### Prerequisites
-
-- Python 3.9+
-- Docker & Docker Compose
-- 8GB RAM minimum (16GB recommended)
-
-### Installation
-
-1. **Clone the repository:**
+Requires Python 3.12+.
 
 ```bash
-cd predictive-maintenance
+make install        # pip install -e ".[serving,tracking,demo,dev]"
+make data           # download NASA C-MAPSS and verify SHA-256 checksums
+make test           # 47 tests on synthetic C-MAPSS-format data (no download needed)
+make smoke          # tiny end-to-end run in about a minute
+make reproduce      # every table, figure and bundle (several CPU-hours; resumable)
+make serve          # uncertainty-aware RUL API on :8000 (docs at /docs)
+make demo           # Streamlit engine explorer
 ```
 
-2. **Start infrastructure services:**
-
-```bash
-cd infra/kafka
-./scripts/start-infra.sh  # Linux/Mac
-# or
-.\scripts\start-infra.bat  # Windows
-
-# This starts: Kafka, Zookeeper, TimescaleDB, MinIO, Redis
-```
-
-3. **Run Data Streamer (C-MAPSS Real Data):**
-
-```bash
-cd data_loader
-pip install -r requirements.txt
-
-# Stream NASA C-MAPSS turbofan engine data
-python kafka_streamer.py --dataset FD001 --train --rate 1.0
-
-# Or stream single engine for testing
-python kafka_streamer.py --dataset FD001 --train --engine 1 --rate 10.0
-```
-
-4. **Or Run Synthetic Data Generator:**
-
-```bash
-cd data_generator
-pip install -r requirements.txt
-python main.py --num-equipment 10 --equipment-type turbofan_engine
-```
-
-5. **Run Stream Processor:**
-
-```bash
-cd stream_processor
-pip install -r requirements.txt
-python main.py
-```
-
-6. **Train Models (on C-MAPSS data):**
-
-```bash
-cd ml_pipeline/train
-pip install -r requirements.txt
-
-# Train on NASA C-MAPSS dataset
-python train_pipeline.py --config config/training_config.yaml --dataset cmapss
-
-# Evaluate with NASA PHM08 scoring function
-cd ../evaluate
-python evaluator.py --model-path ../../models/latest_model.pkl --dataset cmapss
-```
-
-7. **Start Inference API:**
-
-```bash
-cd inference_service
-pip install -r requirements.txt
-uvicorn api.main:app --host 0.0.0.0 --port 8000
-```
-
-8. **Start Dashboard:**
-
-```bash
-cd dashboard/streamlit_app
-pip install -r requirements.txt
-streamlit run app.py
-```
-
-### Quick Test (Mock Mode - No Dependencies)
-
-Run without Kafka/TimescaleDB:
-
-```bash
-cd data_generator
-python main.py --mock --num-equipment 5 --equipment-type turbofan_engine
-```
-
-### Access Points
-
-- **Kafka UI (Kafdrop)**: http://localhost:9000
-- **MinIO Console**: http://localhost:9001 (minioadmin/minioadmin)
-- **TimescaleDB**: localhost:5432 (pmuser/pmpassword)
-- **Inference API**: http://localhost:8000/docs
-- **Streamlit Dashboard**: http://localhost:8501
-- **Grafana**: http://localhost:3000 (admin/admin)
-
-## 📊 Data
-
-### Real Dataset: NASA C-MAPSS
-
-The project now supports the **NASA C-MAPSS (Commercial Modular Aero-Propulsion System Simulation) Turbofan Engine Degradation Dataset**:
-
-- **100 training engines** (run-to-failure trajectories)
-- **100 test engines** (with true RUL labels)
-- **21 sensor measurements** per cycle
-- **3 operational settings** (altitude, throttle, Mach number)
-
-**Dataset Location:** `archive/CMaps/` (included in repository)
-
-**Files:**
-
-- `train_FD001.txt` - Training data (complete degradation)
-- `test_FD001.txt` - Test data (stops before failure)
-- `RUL_FD001.txt` - True remaining useful life for test engines
-
-**Usage:**
+Predict for one engine from Python:
 
 ```python
-from data_loader import CMAPSSLoader
+from pdm.serving.bundle import RULPredictor
 
-loader = CMAPSSLoader(dataset_path="../../archive/CMaps", dataset_id="FD001")
-train_df = loader.load_train_data()  # With RUL labels
-test_df = loader.load_test_data()    # With true RUL
+p = RULPredictor("models/FD001").predict(history)  # cycle, setting_1..3, s_1..s_21
+p.rul, (p.interval_low, p.interval_high), p.failure_probability, p.maintenance_recommended
 ```
 
-See [predictive-maintenance/data_loader/README.md](predictive-maintenance/data_loader/README.md) for complete documentation.
+Or over HTTP: `POST /v2/rul` with an engine's recent cycles returns the point RUL,
+a calibrated interval at any level, the policy's lower bound, the probability of
+failure within the lead time and the recommendation.
 
-### Synthetic Data Generator (Optional)
+One request (normalization, 5 forward passes, conformal interval, risk and
+policy) takes about 12 ms (p95 17 ms) on CPU; a single worker sustains about 43
+requests per second with no failures under 20 concurrent clients
+([`results/loadtest`](results/loadtest)).
 
-The system also includes a synthetic data generator for additional testing:
+## The streaming system
 
-- **Configurable equipment types**: Turbofan engines, pumps, compressors
-- **Failure patterns**: Linear, exponential, step, oscillating degradation
-- **Realistic sensor noise** and operating conditions
+The original event-driven stack is kept and now runs the models above.
 
-### Datasets Used
+```
+C-MAPSS streamer ──► Kafka raw_sensor_data ──► RUL worker (FleetMonitor + bundle)
+                                                 │
+                         TimescaleDB ◄───────────┤ predictions with interval bounds
+                                                 ▼
+                      Kafka failure_predictions ──► alert engine (policy-driven rules)
+                                                 ──► dashboard, Grafana
+Retraining scheduler (weekly): drift check ──► retrain ──► gate ──► candidate / promotion
+```
 
-- **NASA C-MAPSS**: Turbofan engine degradation dataset (included in `archive/CMaps/`)
-  - FD001: 100 train + 100 test engines, 1 operating condition, 1 fault mode
-  - 21 sensor measurements per operational cycle
-  - Run-to-failure trajectories with true RUL labels
-- **Synthetic Data**: Custom generated sensor data with realistic failure patterns
+```bash
+make data && make export                     # bundles in models/
+cd predictive-maintenance
+docker compose -f infra/kafka/docker-compose.yml -f docker-compose.yml \
+    --project-directory . up -d --build
+```
 
-### Sensor Types
+Services: inference API (`:8000`, legacy endpoints plus `/v2`), streaming RUL worker,
+alert engine, Streamlit dashboard (`:8501`), Grafana (`:3000`), MLflow (`:5000`),
+retraining scheduler. See [`predictive-maintenance/ml_pipeline/retrain`](predictive-maintenance/ml_pipeline/retrain)
+for the retraining loop and [`docs/notes/phase-3.md`](docs/notes/phase-3.md) for the design.
 
-- **Temperature**: Inlet, outlet, various stages
-- **Pressure**: Fan inlet, HPC outlet, bypass duct
-- **Vibration**: Bearing, shaft imbalance
-- **Flow**: Air flow, fuel flow
-- **Power**: Motor current, consumption
+## Method in one paragraph
 
-## 🎓 Key Features for Resume
+Fourteen informative sensors are z-scored within operating regimes recovered by
+k-means on the flight settings, cut into 30-cycle windows with the target capped
+at 125 cycles, and split **by engine** (never by window). Six model families are
+trained with five seeds and scored on the official test protocol. A five-member
+Transformer ensemble trained on 65% of training engines is calibrated with split
+conformal prediction on 25% held-out run-to-failure engines; the one-sided
+conformal lower bound drives a replacement policy whose threshold is tuned for
+long-run cost per cycle. Details, and what did not work: [`docs/notes`](docs/notes),
+the [technical report](reports/technical_report.tex), the [model card](MODEL_CARD.md)
+and the [datasheet](DATASHEET.md).
 
-### Technical Depth
+## Limitations
 
-✅ **Real-time streaming** with Kafka (100k+ events/sec)
-✅ **Time-series forecasting** with LSTM networks
-✅ **Anomaly detection** using Isolation Forest & Autoencoders
-✅ **Survival analysis** for RUL prediction
-✅ **Feature engineering** (FFT, rolling statistics, frequency domain)
-✅ **Model versioning** with MLflow
-✅ **REST API** with FastAPI for real-time inference
-✅ **Production monitoring** with Grafana dashboards
+- C-MAPSS is simulated. Nothing here has been validated on a physical fleet.
+- Benchmark RMSE uses the true test RUL capped at 125, as many papers do; uncapped
+  numbers are stored too. Published results use varied protocols (some tune on the
+  test set), so the literature rows in the tables are context, not a ranking.
+- Conformal guarantees assume calibration and deployment engines are exchangeable.
+  Under the shifts above they do not hold, which is why drift detection gates retraining.
+- Policy comparisons rest on 25–65 held-out engines per subset and are noisy at that size.
 
-### Business Impact
+## References
 
-- **Cost Reduction**: 25-30% maintenance cost savings
-- **Downtime Prevention**: 35-45% reduction in unplanned downtime
-- **Equipment Lifespan**: 20% extension through optimized maintenance
-- **Annual Savings**: $50B industry problem addressed
+- Saxena, Goebel, Simon, Eklund. *Damage propagation modeling for aircraft engine run-to-failure simulation.* PHM 2008.
+- Heimes. *Recurrent neural networks for remaining useful life estimation.* PHM 2008.
+- Vovk, Gammerman, Shafer. *Algorithmic Learning in a Random World.* Springer, 2005.
+- Lei, G'Sell, Rinaldo, Tibshirani, Wasserman. *Distribution-free predictive inference for regression.* JASA, 2018.
+- Lakshminarayanan, Pritzel, Blundell. *Simple and scalable predictive uncertainty estimation using deep ensembles.* NeurIPS 2017.
+- Gal, Ghahramani. *Dropout as a Bayesian approximation.* ICML 2016.
+- Babu, Zhao, Li. *Deep convolutional neural network based regression approach for estimation of remaining useful life.* DASFAA 2016.
+- Zheng, Ristovski, Farahat, Gupta. *Long short-term memory network for remaining useful life estimation.* ICPHM 2017.
+- Li, Ding, Sun. *Remaining useful life estimation in prognostics using deep convolution neural networks.* RESS, 2018.
 
-## 📈 Model Performance Metrics
+## License
 
-### Anomaly Detection
-
-- **Precision**: Target >90% (minimize false alarms)
-- **Recall**: Target >85% (catch real failures)
-- **F1-Score**: Balanced metric
-
-### RUL Prediction
-
-- **MAE**: Mean Absolute Error (cycles)
-- **RMSE**: Root Mean Square Error
-- **Early/Late Predictions**: Tracking lead time accuracy
-
-## 🔧 Development Roadmap
-
-- [x] Phase 1: Data Foundation
-  - [x] Data Generator with failure injection
-  - [x] Kafka infrastructure setup (Kafka, TimescaleDB, MinIO, Redis)
-  - [x] Stream processor with feature engineering
-- [x] Phase 2: ML Pipeline
-  - [x] Feature store implementation
-  - [x] LSTM + Random Forest training pipeline
-  - [x] Model evaluation & backtesting framework
-- [x] Phase 3: Inference & Monitoring
-  - [x] FastAPI inference service
-  - [x] Alert engine with multi-channel notifications
-  - [x] Streamlit + Grafana dashboards
-- [x] Phase 4: MLOps & Automation
-  - [x] Automated retraining with drift detection
-  - [x] Model comparison and safe deployment
-  - [x] Rollback capabilities
-
-**All 10 modules completed! 🎉**
-
-## 📚 Documentation
-
-### Module Documentation
-
-- **Data Generator**: [predictive-maintenance/data_generator/README.md](predictive-maintenance/data_generator/README.md)
-- **Data Loader (C-MAPSS)**: [predictive-maintenance/data_loader/README.md](predictive-maintenance/data_loader/README.md)
-- **Stream Processor**: [predictive-maintenance/stream_processor/README.md](predictive-maintenance/stream_processor/README.md)
-- **Feature Store**: [predictive-maintenance/feature_store/README.md](predictive-maintenance/feature_store/README.md)
-- **Training Pipeline**: [predictive-maintenance/ml_pipeline/train/README.md](predictive-maintenance/ml_pipeline/train/README.md)
-- **Model Evaluation**: [predictive-maintenance/ml_pipeline/evaluate/README.md](predictive-maintenance/ml_pipeline/evaluate/README.md)
-- **Retraining Pipeline**: [predictive-maintenance/ml_pipeline/retrain/README.md](predictive-maintenance/ml_pipeline/retrain/README.md)
-- **Inference API**: [predictive-maintenance/inference_service/README.md](predictive-maintenance/inference_service/README.md)
-- **Alert Engine**: [predictive-maintenance/alerting/README.md](predictive-maintenance/alerting/README.md)
-- **Dashboard**: [predictive-maintenance/dashboard/README.md](predictive-maintenance/dashboard/README.md)
-
-### Infrastructure
-
-- **Kafka Setup**: [predictive-maintenance/infra/kafka/README.md](predictive-maintenance/infra/kafka/README.md)
-
-### Getting Started Guides
-
-- Architecture Overview (this file)
-- API Documentation: http://localhost:8000/docs (when running)
-- Deployment Guide: See individual module READMEs
-
-## 🤝 Contributing
-
-This is a portfolio project demonstrating production ML systems. Each module is designed to be:
-
-- **Interview-friendly**: Clear code, well-documented
-- **Production-ready**: Error handling, logging, monitoring
-- **Scalable**: Designed for distributed deployment
-
-## 📝 License
-
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
-
-## 🔗 References
-
-1. Saxena, A., et al. "Damage Propagation Modeling for Aircraft Engine Run-to-Failure Simulation" (PHM08)
-2. Kafka Streams Documentation
-3. LSTM for Time Series Forecasting
-4. Survival Analysis in Predictive Maintenance
-
----
-
-**Built for demonstrating end-to-end ML systems engineering skills**
+MIT, see [LICENSE](LICENSE).

@@ -385,20 +385,38 @@ def retrain_study(
 
 
 def _write_table(rows: list[dict[str, Any]], tables: Path) -> None:
+    def fmt(score: dict[str, float] | None, key: str, pct: bool = False) -> str:
+        if not score:
+            return "–"
+        return f"{100 * score[key]:.0f}%" if pct else f"{score[key]:.2f}"
+
     records = []
     for r in rows:
-        rec: dict[str, Any] = {
-            "shift": f"{r['source']} → {r['target']}",
-            "drift AUC": r["drift"]["domain_auc"],
-            "drifted sensors": r["drift"]["n_drifted_sensors"],
-            "retrained": r["retrained"],
-        }
-        for who in ("champion", "challenger"):
-            score = r[who] or {}
-            rec[f"{who} RMSE"] = score.get("rmse")
-            rec[f"{who} cov90"] = score.get("coverage")
-            rec[f"{who} cost/oracle"] = score.get("cost_vs_oracle")
-        rec["promoted"] = r["promoted"]
-        rec["reason"] = r["reason"]
-        records.append(rec)
+        auc, p_auc = r["drift"]["domain_auc"], r["drift"]["domain_pvalue"]
+        records.append(
+            {
+                "Incoming fleet": f"{r['source']} → {r['target']}",
+                "Domain AUC (p)": f"{auc:.2f} ({p_auc:.2f})",
+                "Drifted sensors": r["drift"]["n_drifted_sensors"],
+                "Retrained": "yes" if r["retrained"] else "no",
+                "RMSE champion → challenger": (
+                    f"{fmt(r['champion'], 'rmse')} → {fmt(r['challenger'], 'rmse')}"
+                    if r["retrained"]
+                    else "–"
+                ),
+                "90% coverage": (
+                    f"{fmt(r['champion'], 'coverage', True)} → "
+                    f"{fmt(r['challenger'], 'coverage', True)}"
+                    if r["retrained"]
+                    else "–"
+                ),
+                "Cost vs oracle": (
+                    f"{fmt(r['champion'], 'cost_vs_oracle')}x → "
+                    f"{fmt(r['challenger'], 'cost_vs_oracle')}x"
+                    if r["retrained"]
+                    else "–"
+                ),
+                "Promoted": "yes" if r["promoted"] else "no",
+            }
+        )
     write_table(pd.DataFrame(records), tables / "retrain")
