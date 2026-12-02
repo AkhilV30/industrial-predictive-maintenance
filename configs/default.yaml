@@ -1,0 +1,38 @@
+# Full experiment configuration used for every number in results/.
+data:
+  window: 30        # cycles per input window (FD001 test engines are >= 31 cycles)
+  rul_cap: 125      # piecewise-linear target cap (Heimes, 2008)
+  stride: 1
+
+train:
+  batch_size: 256
+  lr: 0.001
+  weight_decay: 0.00001
+  max_epochs: 80
+  patience: 10
+  num_threads: 1
+
+subsets: [FD001, FD002, FD003, FD004]
+models: [ridge, lightgbm, lstm, attn_lstm, cnn, transformer]
+seeds: [0, 1, 2, 3, 4]
+split_seed: 0
+
+# Chosen on validation engines of FD001 (never on the test set); see docs/notes/phase-1.md.
+model_params:
+  lstm: {hidden: 64, layers: 2, dropout: 0.2}
+  attn_lstm: {hidden: 64, layers: 2, dropout: 0.2}
+  cnn: {channels: 16, kernel: 9, hidden: 32, dropout: 0.3}
+  transformer: {d_model: 32, heads: 4, layers: 2, dropout: 0.2}
+  ridge: {alpha: 1.0}
+  lightgbm: {n_estimators: 600, learning_rate: 0.03, num_leaves: 31}
+
+# The CNN needed a lower learning rate and larger batches to stop overfitting.
+train_overrides:
+  cnn: {lr: 0.0003, batch_size: 512, patience: 20, max_epochs: 150, weight_decay: 0.0001}
+
+uq_model: transformer
+coverage_levels: [0.8, 0.9, 0.95]
+mc_dropout_samples: 30
+
+output_dir: results
+artifact_dir: artifacts

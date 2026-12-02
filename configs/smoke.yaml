@@ -1,0 +1,12 @@
+# Tiny configuration for CI and quick checks: one subset, two seeds, few epochs.
+data: {window: 30, rul_cap: 125, stride: 5}
+train: {batch_size: 256, lr: 0.002, max_epochs: 3, patience: 2, num_threads: 1}
+subsets: [FD001]
+models: [ridge, cnn]
+seeds: [0, 1]
+model_params:
+  cnn: {channels: 8, kernel: 5, dropout: 0.2}
+uq_model: cnn
+mc_dropout_samples: 5
+output_dir: results_smoke
+artifact_dir: artifacts_smoke
