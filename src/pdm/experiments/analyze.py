@@ -504,7 +504,9 @@ def write_policies(paths: Paths, cfg: ExperimentConfig) -> dict[str, Any]:
     write_table(
         pd.DataFrame(rows),
         paths.tables / "policies",
-        f"Simulated on held-out run-to-failure engines ({n_engines}); failure cost = "
+        "Simulated on held-out run-to-failure engines ("
+        + ", ".join(f"{s}: {n}" for s, n in n_engines.items())
+        + f"); failure cost = "
         f"{HEADLINE_RATIO:.0f}x planned replacement, {LEAD_TIME}-cycle lead time. Each "
         "policy's threshold is tuned on one half of the engines and evaluated on the "
         "other half (two-fold). Cost is long-run cost per operating cycle relative to "
@@ -561,7 +563,7 @@ def write_shift(paths: Paths, cfg: ExperimentConfig, data_dir: str | None) -> di
     ref_frame = src.normalizer.transform(fit_rows)
     rows, out = [], {}
     for target, what in (
-        ("FD001", "none (same fleet)"),
+        ("FD001", "none (held-out engines)"),
         ("FD003", "new fault mode"),
         ("FD002", "new operating conditions"),
     ):
@@ -571,8 +573,17 @@ def write_shift(paths: Paths, cfg: ExperimentConfig, data_dir: str | None) -> di
         lo, hi = cal.interval(mu, sd, 0.1)
         acc = regression_report(tgt.test.y, mu)
         cov = interval_metrics(tgt.test.y, lo, hi, 0.1)
+        # Drift is measured on complete run-to-failure trajectories: the source's own
+        # held-out engines (the no-shift control) or the target's training engines.
+        # Truncated test engines are younger on average and would look "drifted" to
+        # the domain classifier even without any shift.
         raw_t = load_subset(target, data_dir)
-        cur_frame = src.normalizer.transform(raw_t.test)
+        if target == source:
+            hold_units = np.unique(src_uq.hold_unit)
+            cur_rows = raw_t.train[raw_t.train.unit.isin(hold_units)]
+        else:
+            cur_rows = raw_t.train
+        cur_frame = src.normalizer.transform(cur_rows)
         cur_windows = make_windows(
             cur_frame, INFORMATIVE_SENSORS, cfg.data.window, cfg.data.rul_cap
         ).x
@@ -608,9 +619,11 @@ def write_shift(paths: Paths, cfg: ExperimentConfig, data_dir: str | None) -> di
         paths.tables / "shift",
         f"{len(models)}-member {MODEL_LABELS.get(cfg.uq_model, cfg.uq_model)} ensemble "
         "trained and calibrated on FD001 only, applied to other subsets' official test "
-        "sets with FD001 preprocessing. KS test on each engine's first 30 cycles "
-        "(Bonferroni, effect > 0.1); domain AUC from a cross-validated classifier "
-        "separating FD001 training windows from target windows.",
+        "sets with FD001 preprocessing. Drift detectors compare FD001 fit engines with "
+        "complete run-to-failure engines of the target (FD001: its held-out engines, "
+        "the no-shift control): KS test on each engine's first 30 cycles (Bonferroni, "
+        "effect > 0.1) and the AUC of a cross-validated classifier separating the two "
+        "fleets' windows (flag above 0.75).",
     )
     return out
 

@@ -62,6 +62,14 @@ Two detectors:
   indistinguishable; above 0.75 is flagged. It also sees changes in how engines
   degrade, which the healthy baseline cannot.
 
+Both detectors compare FD001's fit engines with *complete* run-to-failure
+engines of the incoming fleet, and FD001's own held-out engines serve as the
+no-shift control that any threshold must pass. An early version compared
+against the truncated official test engines; those are younger on average, and
+the domain classifier separated them from the training fleet even with no
+shift at all. That is a false alarm caused by the comparison, not by the data,
+and it is the kind of mistake a control row exists to catch.
+
 A notable failure mode surfaced here: under the FD002 shift the ensemble's
 outputs saturate at the cap, so the members agree and the ensemble standard
 deviation collapses. Ensemble disagreement is not a reliable shift detector on
